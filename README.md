@@ -72,6 +72,15 @@ docker compose up --build
 
 Never commit `.env`; it is in `.gitignore`. If you host this publicly with a key, set a billing cap with the provider. The server also limits each IP to 30 speech or rewrite calls per 10 minutes.
 
+## Live link (HTTPS, for phones)
+
+Phone browsers only allow the mic on HTTPS, so the field test uses a hosted copy. [`render.yaml`](render.yaml) is a Render Blueprint for it: Render → **New → Blueprint** → this repo. The live copy runs with:
+
+- `PER_VISITOR=1`: every visitor gets their own demo ledger, so judges never see or reset each other's entries. Open `/?room=some-name` on two phones to share one ledger (e.g. the milkman's and yours, including the phrase log).
+- `DEMO_DATE=2026-11-28`: the same seed data and "aaj" for everyone.
+- Keys are optional and entered only in the Render dashboard. With none, the browser's own speech-to-text is used. With a key, `DAILY_SPEND_LIMIT` (default 300 calls per day) caps the spend on top of the per-IP limit.
+- The free plan sleeps after about 15 minutes idle; the first visit after that takes up to a minute. Live ledgers are kept in memory, so a restart starts everyone fresh.
+
 ## Tests
 
 ```bash
