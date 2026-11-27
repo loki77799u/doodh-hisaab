@@ -141,9 +141,12 @@ export function extract(text, homes, { answer = false } = {}) {
   const homeMentioned = ev.numbers.length + ev.names.length + ev.qualifiers.length > 0;
 
   // 6. Mode. Precedence: skip, resume, kam/extra, set.
+  // A real "nahi" (not a "das nahi, do" correction) never becomes a "set": "kal do liter nahi diya tha"
+  // is a day off (R-03). "Extra nahi" / "kam nahi" is unclear, so it gets no mode and the app asks.
   let mode = null;
   let sign = 1;
-  if (has('SKIP') || (has('CANCEL') && homeMentioned) || (negation && !qty)) mode = 'skip';
+  if (negation && qty && (has('ADD') || has('SUB'))) mode = null;
+  else if (has('SKIP') || (has('CANCEL') && homeMentioned) || negation) mode = 'skip';
   else if (has('RESUME')) mode = 'resume';
   else if (qty && has('SUB')) {
     mode = 'add';

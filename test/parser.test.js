@@ -9,7 +9,7 @@ import { loadJsonl, freshState, ctxAt, inputOf, matchesExpect, TODAY } from './h
 const fixtures = loadJsonl('phrases.jsonl');
 
 for (const fx of fixtures.filter((f) => f.id.startsWith('P'))) {
-  test(`${fx.id} ${fx.in ?? fx.alts?.map((a) => a.text).join(' | ')}`, () => {
+  test(`${fx.id}${fx.review ? ` [${fx.review}]` : ''} ${fx.in ?? fx.alts?.map((a) => a.text).join(' | ')}`, () => {
     const state = freshState();
     const parse = parseUtterance(inputOf(fx), { homes: state.homes, today: TODAY });
     const problems = matchesExpect(parse, fx.expect);

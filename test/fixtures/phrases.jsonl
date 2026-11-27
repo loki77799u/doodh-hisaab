@@ -40,3 +40,6 @@
 {"id":"P40","in":"Flat 12","expect":{"intent":"entry","home":"flat-12","mode":null,"problem":"no_change"},"reply":"Flat 12: kya likhun? Jaise: aaj do liter."}
 {"id":"P41","in":"मेहता जी, आज ढाई लीटर","expect":{"mode":"set","home":"flat-21","liters":2.5,"from":"2026-11-28"},"reply":"Flat 21, aaj dhai liter. Likh liya."}
 {"id":"T01","clock":"2026-11-27T23:30:00Z","demoDate":"real","expect":{"today":"2026-11-28"},"note":"05:00 IST is still 27 Nov in UTC"}
+{"id":"P42","review":"R-03","in":"Flat 12, kal do liter nahi diya tha","expect":{"intent":"entry","mode":"skip","home":"flat-12","liters":null,"from":"2026-11-27","to":"2026-11-27"},"reply":"Flat 12, 27 Nov band. Likh liya.","note":"a real 'nahi' with a quantity is a day off, never a set"}
+{"id":"P43","review":"R-03","in":"फ्लैट 12 कल दो लीटर नहीं दिया था","expect":{"mode":"skip","home":"flat-12","from":"2026-11-27","to":"2026-11-27"}}
+{"id":"P44","review":"R-03","in":"Verma ji aadha liter extra nahi","expect":{"intent":"entry","mode":null,"home":"flat-3","problem":"no_change"},"note":"'extra nahi' is unclear: ask, save nothing"}
