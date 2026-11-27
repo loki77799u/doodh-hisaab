@@ -490,7 +490,8 @@ function renderOutbox() {
       : m.status === 'dropped' ? 'not sent (undone)' : 'sent ✓✓';
     const actions = el('div', { class: 'actions' });
     if (m.status === 'queued') actions.append(el('button', { type: 'button', text: 'Send now', onclick: () => post(`/api/outbox/${m.id}/send-now`) }));
-    if (m.kind === 'change' && m.status !== 'dropped') {
+    // The family can only answer a message they have received (R-11); "Send now" skips the wait.
+    if (m.kind === 'change' && m.status === 'sent') {
       if (m.familyReply) actions.append(el('span', { class: 'reply-tag', text: `Family replied: ${m.familyReply}` }));
       else {
         actions.append(
