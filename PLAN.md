@@ -2,7 +2,14 @@
 
 *Doodh Hisaab is the product name. `milk-ledger/` is the local folder; the GitHub repo is `doodh-hisaab`.*
 
-**Status:** plan only, no code yet. Written 27 Nov 2026.
+**Status (27 Nov, evening):** CP0–CP3 done ahead of schedule.
+- The private repo is up.
+- `docker compose up` from a fresh GitHub clone with no `.env` is healthy on :3000.
+- 73 tests pass.
+- The zero-key flow works with chips and typed text.
+- The full-history secret scan is clean.
+
+Not yet verified: live mic speech-to-text and the hi-IN voice in a real Chrome window (the preview pane blocks the mic), and Sarvam/OpenAI with real keys. The defaults changed after a docs check on 27 Nov: Sarvam `saaras:v4` with codemix and keyterms, and the AI fallback on `gpt-6-luna` through the Responses API.
 **Deadline:** 30 Nov 2026, 11:59 pm IST. **Target:** submitted by 11:00 am on 30 Nov.
 **Inputs:** `../Round2_Brief.md`, `../Round2_Build_Notes.md`, `../Round1_Summary.md`, `../Masterclass_Round2_Extracts/01_Round2_Actionable_Playbook.md`. These stay outside the repo.
 
