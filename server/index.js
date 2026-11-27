@@ -3,12 +3,13 @@ import express from 'express';
 import { fileURLToPath } from 'node:url';
 import { loadConfig, publicStatus } from './config.js';
 import { createStore } from './store.js';
+import { createSessions, roomName } from './sessions.js';
 import { transcribe } from './stt/index.js';
 import { rewriteWithLlm } from './llm-fallback.js';
 import { handleUtterance, familyReply, takeAlert, sendNow, tickOutbox } from '../core/dialog.js';
 import { daySheet, morningList } from '../core/ledger.js';
 import { monthBills } from '../core/bill.js';
-import { addDays } from '../core/dates.js';
+import { addDays, todayIST } from '../core/dates.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const MAX_TEXT = 300;
@@ -38,6 +39,13 @@ function cleanAlternatives(list) {
   return alts.length ? alts : undefined;
 }
 
+/** Which ledger this browser is on: the one local ledger, its own, or a shared room. */
+function ledgerInfo(req) {
+  if (!req.sessionId) return { mode: 'single', room: null };
+  const room = roomName(req.sessionId);
+  return { mode: room ? 'room' : 'own', room };
+}
+
 function pendingView(state) {
   const p = state.dialog.pending;
   if (!p) return null;
@@ -56,16 +64,29 @@ function pendingView(state) {
 }
 
 export function createApp(config = loadConfig(), { persist = true } = {}) {
-  const store = createStore(config, { persist });
+  // Locally there is one ledger, saved to disk. On a shared live link (PER_VISITOR=1) every visitor
+  // gets their own in-memory ledger, so nobody sees or resets anyone else's entries.
+  const sessions = config.perVisitor ? createSessions(config) : null;
+  const single = sessions ? null : createStore(config, { persist });
   const app = express();
   // Behind a host's proxy every request comes from the proxy; without this all users share one
   // rate-limit bucket (R-07).
   app.set('trust proxy', config.trustProxy);
   const undoWindowMs = config.undoWindowSec * 1000;
   const allowSpend = rateLimiter(30, 10 * 60 * 1000);
-  const ctx = (now = Date.now()) => ({ today: store.today(), now, undoWindowMs });
+  const ctx = (store, now = Date.now()) => ({ today: store.today(), now, undoWindowMs });
 
-  function view(now = Date.now()) {
+  // A cap on paid voice calls per IST day across all visitors, on top of the per-IP limit.
+  let spend = { day: null, count: 0 };
+  function allowDaily() {
+    const day = todayIST();
+    if (spend.day !== day) spend = { day, count: 0 };
+    if (spend.count >= config.dailySpendLimit) return false;
+    spend.count += 1;
+    return true;
+  }
+
+  function view(store, now = Date.now()) {
     const state = store.state;
     const today = store.today();
     tickOutbox(state, now);
@@ -104,13 +125,25 @@ export function createApp(config = loadConfig(), { persist = true } = {}) {
   app.use(express.static(PUBLIC_DIR, { extensions: ['html'] }));
   app.use('/api', express.json({ limit: '32kb' }));
 
+  // Health checks come before the session middleware, so they never create a visitor ledger.
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
+  app.use('/api', sessions ? sessions.middleware : (req, _res, next) => { req.store = single; next(); });
 
-  app.get('/api/status', (_req, res) => {
-    res.json({ ...publicStatus(config), demoDate: store.state.demoDate, today: store.today(), undoWindowSec: config.undoWindowSec });
+  app.post('/api/room', (req, res) => {
+    if (!sessions) return res.json({ ledger: ledgerInfo(req) });
+    const room = String(req.body?.room ?? '').trim();
+    if (!room) sessions.leave(req, res);
+    else if (!sessions.join(req, res, room)) {
+      return res.status(400).json({ error: 'bad_room', message: 'Room names are 3-32 letters, digits or dashes.' });
+    }
+    res.json({ ledger: ledgerInfo(req), state: view(req.store) });
   });
 
-  app.get('/api/state', (_req, res) => res.json(view()));
+  app.get('/api/status', (req, res) => {
+    res.json({ ...publicStatus(config), ledger: ledgerInfo(req), demoDate: req.store.state.demoDate, today: req.store.today(), undoWindowSec: config.undoWindowSec });
+  });
+
+  app.get('/api/state', (req, res) => res.json(view(req.store)));
 
   app.post('/api/utterance', async (req, res) => {
     const body = req.body ?? {};
@@ -121,18 +154,19 @@ export function createApp(config = loadConfig(), { persist = true } = {}) {
       confidence: Number.isFinite(body.confidence) ? body.confidence : undefined,
       source,
     };
-    const state = store.state;
+    const state = req.store.state;
     const hadQuestion = !!state.dialog.pending;
-    let result = handleUtterance(state, input, ctx());
+    let result = handleUtterance(state, input, ctx(req.store));
     let note = null;
     // The AI fallback runs only when the parser gave up, no question was open, and a key is set.
     if (!hadQuestion && result.parse?.intent === 'unknown') {
       if (!config.openaiKey) note = 'AI fallback: key not set';
       else if (!allowSpend(req.ip)) note = 'AI fallback: rate limit reached';
+      else if (!allowDaily()) note = 'AI fallback: daily limit reached';
       else {
         const rewrite = await rewriteWithLlm(input.text, { config, homes: state.homes });
         if (rewrite) {
-          const retry = handleUtterance(state, { text: rewrite, source, via: 'llm' }, ctx());
+          const retry = handleUtterance(state, { text: rewrite, source, via: 'llm' }, ctx(req.store));
           if (retry.parse?.intent === 'entry' && !retry.parse.problem) {
             result = retry;
             note = `AI fallback read it as: "${rewrite}"`;
@@ -140,10 +174,10 @@ export function createApp(config = loadConfig(), { persist = true } = {}) {
         } else note = 'AI fallback could not read it either';
       }
     }
-    store.save();
+    req.store.save();
     res.json({
       reply: result.reply, parse: result.parse ?? null, asked: result.asked ?? null,
-      saved: result.saved ?? null, undone: result.undone ?? null, note, state: view(),
+      saved: result.saved ?? null, undone: result.undone ?? null, note, state: view(req.store),
     });
   });
 
@@ -155,49 +189,52 @@ export function createApp(config = loadConfig(), { persist = true } = {}) {
       return res.status(400).json({ error: 'no_audio', message: 'No audio received.' });
     }
     if (!allowSpend(req.ip)) return res.status(429).json({ error: 'rate_limited', message: 'Too many voice requests. Wait a few minutes.' });
-    const out = await transcribe(req.body, { config, homes: store.state.homes });
+    if (!allowDaily()) {
+      return res.status(503).json({ error: 'daily_limit', message: "Today's server speech-to-text budget is used up. Using the browser's own speech-to-text." });
+    }
+    const out = await transcribe(req.body, { config, homes: req.store.state.homes });
     if (out.error === 'stt_failed') return res.status(502).json(out);
     if (out.error) return res.status(503).json(out);
     res.json(out);
   });
 
-  app.post('/api/alerts/next', (_req, res) => {
-    const alert = takeAlert(store.state);
-    store.save();
-    res.json({ alert, state: view() });
+  app.post('/api/alerts/next', (req, res) => {
+    const alert = takeAlert(req.store.state);
+    req.store.save();
+    res.json({ alert, state: view(req.store) });
   });
 
   app.post('/api/outbox/:id/reply', (req, res) => {
-    const msg = familyReply(store.state, req.params.id, req.body?.reply, ctx());
+    const msg = familyReply(req.store.state, req.params.id, req.body?.reply, ctx(req.store));
     if (!msg) return res.status(404).json({ error: 'not_found' });
-    store.save();
-    res.json({ state: view() });
+    req.store.save();
+    res.json({ state: view(req.store) });
   });
 
   app.post('/api/outbox/:id/send-now', (req, res) => {
-    sendNow(store.state, req.params.id, ctx());
-    store.save();
-    res.json({ state: view() });
+    sendNow(req.store.state, req.params.id, ctx(req.store));
+    req.store.save();
+    res.json({ state: view(req.store) });
   });
 
-  app.get('/api/bills', (_req, res) => {
-    const state = store.state;
-    res.json(monthBills(state, store.today()));
+  app.get('/api/bills', (req, res) => {
+    const state = req.store.state;
+    res.json(monthBills(state, req.store.today()));
   });
 
-  app.get('/api/log', (_req, res) => {
+  app.get('/api/log', (req, res) => {
     res.set('Content-Disposition', 'attachment; filename="doodh-hisaab-log.json"');
-    res.json(store.state.log);
+    res.json(req.store.state.log);
   });
 
-  app.post('/api/demo/reset', (_req, res) => {
-    store.reset();
-    res.json({ state: view() });
+  app.post('/api/demo/reset', (req, res) => {
+    req.store.reset();
+    res.json({ state: view(req.store) });
   });
 
   app.post('/api/demo/date', (req, res) => {
-    if (!store.setDemoDate(String(req.body?.date ?? ''))) return res.status(400).json({ error: 'bad_date', message: 'Use YYYY-MM-DD or "real".' });
-    res.json({ state: view() });
+    if (!req.store.setDemoDate(String(req.body?.date ?? ''))) return res.status(400).json({ error: 'bad_date', message: 'Use YYYY-MM-DD or "real".' });
+    res.json({ state: view(req.store) });
   });
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }));
@@ -210,7 +247,7 @@ export function createApp(config = loadConfig(), { persist = true } = {}) {
     res.status(status).json({ error: status === 413 ? 'too_large' : 'error', message });
   });
 
-  return { app, store };
+  return { app, store: single, sessions };
 }
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
@@ -222,7 +259,7 @@ if (isMain) {
     console.log(`Doodh Hisaab is running. Open http://localhost:${config.port}  (Sarvam: ${s.stt.sarvam}, OpenAI: ${s.stt.openai})`);
   });
   const stop = () => {
-    store.flush();
+    store?.flush();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 2000).unref();
   };

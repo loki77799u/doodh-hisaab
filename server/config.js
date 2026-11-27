@@ -35,6 +35,10 @@ export function loadConfig(env = process.env) {
     undoWindowSec: Math.max(5, Number(env.UNDO_WINDOW_SEC) || 30),
     // Hops of reverse proxy to trust for the client IP (Render, Railway and Fly put one in front).
     // 0 when the app faces the internet directly, so X-Forwarded-For can't be spoofed.
+    // 1 on a shared live link: each visitor gets their own in-memory ledger (see server/sessions.js).
+    perVisitor: ['1', 'true', 'yes'].includes((env.PER_VISITOR ?? '').trim().toLowerCase()),
+    // Paid voice calls (speech-to-text + AI fallback) allowed per IST day, across all visitors.
+    dailySpendLimit: /^\d+$/.test((env.DAILY_SPEND_LIMIT ?? '').trim()) ? Number(env.DAILY_SPEND_LIMIT) : 300,
     trustProxy: /^\d+$/.test((env.TRUST_PROXY ?? '').trim()) ? Number(env.TRUST_PROXY) : 1,
     dataDir: env.DATA_DIR || fileURLToPath(new URL('../data/', import.meta.url)),
   };
