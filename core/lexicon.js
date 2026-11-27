@@ -70,7 +70,7 @@ add('ROZ', ['roz', 'roj', 'rozana', 'rojana', 'daily', 'har din', 'har roz', 'ev
 add('SKIP', ['band', 'bandh', 'bund', 'off', 'chhutti', 'chutti', 'बंद', 'छुट्टी']);
 add('SKIP', ['mat dena', 'mat do', 'mat bhejna', 'nahi chahiye', 'nahin chahiye', 'nai chahiye',
   'मत देना', 'मत दो', 'नहीं चाहिए', 'नही चाहिए'], { fut: true });
-add('RESUME', ['phir se chalu', 'fir se chalu', 'phir se shuru', 'fir se shuru', 'phir se', 'fir se',
+add('RESUME', ['phir se chalu', 'fir se chalu', 'phir se shuru', 'fir se shuru', 'phir se', 'fir se', 'phirse', 'firse',
   'chalu', 'shuru', 'wapas shuru', 'resume', 'restart', 'start', 'फिर से चालू', 'फिर से शुरू',
   'फिर से', 'चालू', 'शुरू']);
 add('ADD', ['extra', 'ekstra', 'xtra', 'aur', 'zyada', 'jyada', 'jada', 'plus', 'more', 'एक्स्ट्रा', 'और', 'ज्यादा', 'जादा']);

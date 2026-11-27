@@ -9,7 +9,14 @@
 - The zero-key flow works with chips and typed text.
 - The full-history secret scan is clean.
 
-Not yet verified: live mic speech-to-text and the hi-IN voice in a real Chrome window (the preview pane blocks the mic), and Sarvam/OpenAI with real keys. The defaults changed after a docs check on 27 Nov: Sarvam `saaras:v4` with codemix and keyterms, and the AI fallback on `gpt-6-luna` through the Responses API.
+**Keys tested (27 Nov):**
+- **Sarvam** (`saaras:v4`, codemix, keyterms) transcribed all 5 test clips correctly in 0.2–0.6 s, e.g. "Gupta जी, कल से 3 दिन बंद", and the parser handled every one.
+- **The OpenAI fallback** (Sarvam forced to fail) works. `gpt-4o-transcribe` with `language=hi` and a Hinglish prompt got every clip right in about 1 s. `gpt-4o-mini-transcribe` and `gpt-transcribe` misheard "बारह" and "Gupta", so the default is now `gpt-4o-transcribe`.
+- **The AI rewrite** (`gpt-6-luna` through the Responses API) needs `reasoning.effort: none`; with it, it read misheard names 5 out of 5 times and still answered NONE for off-topic sentences.
+- **The browser's recording path** (recorder → 16 kHz WAV → Sarvam) works.
+- **No key leaks** in API responses, static files, logs, the saved state, the Docker image or git history.
+
+Still unverified: a live mic in a real Chrome window, and the hi-IN voice on other machines.
 **Deadline:** 30 Nov 2026, 11:59 pm IST. **Target:** submitted by 11:00 am on 30 Nov.
 **Inputs:** `../Round2_Brief.md`, `../Round2_Build_Notes.md`, `../Round1_Summary.md`, `../Masterclass_Round2_Extracts/01_Round2_Actionable_Playbook.md`. These stay outside the repo.
 

@@ -6,7 +6,7 @@ export async function openaiTranscribe(audio, { key, config, vocab, timeoutMs })
   form.append('file', new Blob([audio], { type: 'audio/wav' }), 'utterance.wav');
   form.append('model', config.openaiSttModel);
   form.append('language', 'hi');
-  form.append('prompt', `Doodhwala ka hisaab. Ghar: ${vocab.join(', ')}.`);
+  form.append('prompt', `Doodhwala ka hisaab, Hinglish. ${vocab.join(', ')}.`);
 
   const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
     method: 'POST',

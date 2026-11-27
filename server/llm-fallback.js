@@ -15,9 +15,16 @@ function instructions(homes) {
     '- "<home> aaj band"   or   "<home> kal se <N> din band"',
     '- "<home> phir se chalu"',
     `Use exactly one home label from this list: ${list}.`,
-    'Write liters as digits (e.g. 1.5). If the sentence is not about milk for one of these homes, reply NONE.',
+    'The sentence comes from speech recognition, so names and numbers may be misspelled or misheard',
+    '(e.g. "Shurmaa" = Sharma, "doo litar" = 2 liter, "gutta" = Gupta). Pick the closest home.',
+    'Write liters as digits (e.g. 1.5). Reply NONE only if the sentence is not about milk for a home.',
     'Reply with the command only.',
   ].join('\n');
+}
+
+/** gpt-5/gpt-6 and o-series models accept a reasoning setting; older models reject it. */
+export function isReasoningModel(model) {
+  return /^(gpt-[5-9]|o\d)/.test(model);
 }
 
 function outputText(data) {
@@ -39,7 +46,9 @@ export async function rewriteWithLlm(text, { config, homes }) {
         model: config.openaiParseModel,
         instructions: instructions(homes),
         input: text.slice(0, 300),
-        max_output_tokens: 60,
+        max_output_tokens: 200,
+        // Reasoning models spend the token budget thinking unless told not to; this task needs no reasoning.
+        ...(isReasoningModel(config.openaiParseModel) ? { reasoning: { effort: 'none' } } : {}),
       }),
       signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
     });

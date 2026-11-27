@@ -11,6 +11,7 @@ cd "$(git rev-parse --show-toplevel)"
 # Patterns for real-looking secrets. Placeholders such as "your-key-here" or ${VAR:-} do not match.
 patterns=(
   'sk-(proj-)?[A-Za-z0-9_-]{20,}'                     # OpenAI-style keys
+  'sk_[a-z0-9]{6,}_[A-Za-z0-9]{16,}'                  # Sarvam-style keys
   'gh[pousr]_[A-Za-z0-9]{30,}'                        # GitHub tokens
   'AKIA[0-9A-Z]{16}'                                  # AWS access key ids
   '-----BEGIN [A-Z ]*PRIVATE KEY-----'                # private keys

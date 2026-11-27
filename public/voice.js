@@ -131,7 +131,7 @@ export function serverSession({ auto, onLevel, onDone, onError }) {
 }
 
 /** Decodes a recording, resamples to 16 kHz mono, and encodes 16-bit PCM WAV. */
-async function toWav16k(blob, ctx) {
+export async function toWav16k(blob, ctx) {
   const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
   const rate = 16000;
   const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(decoded.duration * rate)), rate);

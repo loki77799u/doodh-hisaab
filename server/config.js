@@ -29,7 +29,7 @@ export function loadConfig(env = process.env) {
     sarvamKey: realKey(env.SARVAM_API_KEY),
     openaiKey: realKey(env.OPENAI_API_KEY),
     sarvamSttModel: modelName(env.SARVAM_STT_MODEL, 'saaras:v4'),
-    openaiSttModel: modelName(env.OPENAI_STT_MODEL, 'gpt-4o-mini-transcribe'),
+    openaiSttModel: modelName(env.OPENAI_STT_MODEL, 'gpt-4o-transcribe'),
     openaiParseModel: modelName(env.OPENAI_PARSE_MODEL, 'gpt-6-luna'),
     demoDate: /^\d{4}-\d{2}-\d{2}$/.test(demoDate) || demoDate === 'real' ? demoDate : '2026-11-28',
     undoWindowSec: Math.max(5, Number(env.UNDO_WINDOW_SEC) || 30),
