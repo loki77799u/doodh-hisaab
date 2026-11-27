@@ -4,7 +4,7 @@ import { SPOKEN_NUMBERS } from './lexicon.js';
 const { roman: R, deva: D } = SPOKEN_NUMBERS;
 
 function whole(n) {
-  if (n >= 1 && n <= 10) return { roman: R[n], deva: D[n] };
+  if (n >= 1 && n < R.length) return { roman: R[n], deva: D[n] };
   return { roman: String(n), deva: String(n) };
 }
 

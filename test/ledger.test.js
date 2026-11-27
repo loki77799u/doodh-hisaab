@@ -91,3 +91,13 @@ test('R01 every saved-entry read-back is 8 words or fewer', () => {
     assert.ok(r.split(/\s+/).length <= 8, `"${r}" is ${r.split(/\s+/).length} words`);
   }
 });
+
+test('spoken quantities use Hindi words up to 30, digits above', async () => {
+  const { quantityWords } = await import('../core/numbers.js');
+  assert.equal(quantityWords(11.5).roman, 'saadhe gyarah');
+  assert.equal(quantityWords(11.5).deva, 'साढ़े ग्यारह');
+  assert.equal(quantityWords(20).roman, 'bees');
+  assert.equal(quantityWords(29.75).roman, 'paune tees');
+  assert.equal(quantityWords(52.5).roman, 'saadhe 52');
+  assert.equal(quantityWords(1.75).roman, 'paune do');
+});
