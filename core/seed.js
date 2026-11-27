@@ -65,7 +65,7 @@ export function buildSeed(today, now = Date.now()) {
     homes: structuredClone(HOMES),
     events,
     outbox: [],
-    dialog: { pending: null, lastEventId: null, alerts: [], parked: [], misses: 0 },
+    dialog: { pending: null, lastEventId: null, alerts: [], parked: [] },
     log: [],
   };
 }

@@ -9,7 +9,6 @@ import { handleUtterance, familyReply, takeAlert, sendNow, tickOutbox } from '..
 import { daySheet, morningList } from '../core/ledger.js';
 import { monthBills } from '../core/bill.js';
 import { addDays } from '../core/dates.js';
-import { whichHomeQuestion, whichKalQuestion, confirmLargeQuestion } from '../core/replies.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const MAX_TEXT = 300;
@@ -48,10 +47,8 @@ function pendingView(state) {
     const say = sameName && h.qualifier ? `${h.qualifier.roman} wale` : h.label;
     return { id, say, label: say };
   };
-  let question = null;
-  if (p.kind === 'which_home') question = whichHomeQuestion(state.homes, p.options).roman;
-  if (p.kind === 'which_kal') question = whichKalQuestion(p.draft.dateSpec?.magnitude).roman;
-  if (p.kind === 'confirm_large') question = confirmLargeQuestion(p.draft).roman;
+  // Saved with the question when it was asked, so confirm_bill and confirm_llm show it too (R-12).
+  const question = p.question?.roman ?? null;
   const answers = p.kind === 'which_home' ? p.options.map(optionLabel)
     : p.kind === 'which_kal' ? [{ say: 'Aane wala', label: 'Aane wala (future)' }, { say: 'Beeta hua', label: 'Beeta hua (past)' }]
       : [{ say: 'Haan', label: 'Haan' }, { say: 'Nahi', label: 'Nahi' }];

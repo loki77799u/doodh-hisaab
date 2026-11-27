@@ -3,7 +3,7 @@
 import { parseUtterance, parseAnswer, completeDraft, nextNeed } from './parser.js';
 import { quantityFor, morningList } from './ledger.js';
 import { monthBills, billMessage, unitText } from './bill.js';
-import { addDays, shortDate } from './dates.js';
+import { shortDate } from './dates.js';
 import * as say from './replies.js';
 
 const homeById = (state, id) => state.homes.find((h) => h.id === id);
@@ -69,13 +69,19 @@ function save(state, draft, ctx) {
   return { reply, saved: event };
 }
 
-function ask(state, kind, draft) {
-  state.dialog.pending = { kind, draft, options: draft.options ?? [], attempts: 0 };
+function questionFor(state, kind, draft) {
   if (kind === 'which_home') return say.whichHomeQuestion(state.homes, draft.options);
   if (kind === 'which_kal') return say.whichKalQuestion(draft.dateSpec.magnitude);
   if (kind === 'confirm_large') return say.confirmLargeQuestion(draft);
   if (kind === 'confirm_llm') return say.confirmLlmQuestion(homeById(state, draft.home), draft, draftToday(draft));
   throw new Error(`unknown question ${kind}`);
+}
+
+/** Opens a question. The pending entry keeps the question so the screen can show it for every kind. */
+function ask(state, kind, draft) {
+  const question = questionFor(state, kind, draft);
+  state.dialog.pending = { kind, draft, options: draft.options ?? [], attempts: 0, question };
+  return question;
 }
 
 const draftToday = (draft) => draft.today;
@@ -147,8 +153,9 @@ function handleParse(state, parse, input, ctx) {
       return { reply: say.morningReply(morningList(state, ctx.today)) };
     case 'month_bill': {
       const { bills, total } = monthBills(state, ctx.today);
-      state.dialog.pending = { kind: 'confirm_bill', draft: { transcript: parse.transcript }, options: [], attempts: 0 };
-      return { reply: say.billQuestion(bills.length, total), asked: 'confirm_bill' };
+      const question = say.billQuestion(bills.length, total);
+      state.dialog.pending = { kind: 'confirm_bill', draft: { transcript: parse.transcript }, options: [], attempts: 0, question };
+      return { reply: question, asked: 'confirm_bill' };
     }
     default:
       if (parse.problem) return { reply: problemReply(state, parse) };
@@ -258,13 +265,4 @@ export function sendNow(state, messageId, ctx) {
     msg.sendAt = ctx.now;
   }
   return msg ?? null;
-}
-
-/** Today's sheet for the screen: quantity per home, and whether it changed. */
-export function todayView(state, today) {
-  return state.homes.map((h) => {
-    const liters = quantityFor(state, h.id, today);
-    const tomorrow = quantityFor(state, h.id, addDays(today, 1));
-    return { id: h.id, liters, tomorrow, usual: h.usual, changed: liters !== h.usual };
-  });
 }

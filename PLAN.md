@@ -5,7 +5,7 @@
 **Status (27 Nov, evening):** CP0–CP3 done ahead of schedule.
 - The private repo is up.
 - `docker compose up` from a fresh GitHub clone with no `.env` is healthy on :3000.
-- 73 tests pass.
+- 94 tests pass (after the review #1 fixes; see §10.4).
 - The zero-key flow works with chips and typed text.
 - The full-history secret scan is clean.
 

@@ -61,6 +61,7 @@ test('the full core flow works over HTTP with zero keys', async () => {
 
   r = await post('/api/utterance', { text: 'Gupta ji, kal se teen din band', source: 'chip' });
   assert.equal(r.body.reply.roman, 'Kaunse Gupta ji: B-wing ya 7 number?');
+  assert.equal(r.body.state.pending.question, 'Kaunse Gupta ji: B-wing ya 7 number?');
   assert.equal(r.body.state.pending.answers[0].say, 'B-wing wale');
   r = await post('/api/utterance', { text: r.body.state.pending.answers[0].say, source: 'chip' });
   assert.equal(r.body.reply.roman, 'Gupta ji B-wing, kal se teen din band.');
@@ -79,6 +80,7 @@ test('the full core flow works over HTTP with zero keys', async () => {
 
   r = await post('/api/utterance', { text: 'Mahine ka bill banao', source: 'chip' });
   assert.match(r.body.reply.roman, /^Das ghar ke bill taiyaar/);
+  assert.equal(r.body.state.pending.question, r.body.reply.roman, 'R-12: the bill question is on screen');
   r = await post('/api/utterance', { text: 'haan', source: 'chip' });
   assert.equal(r.body.reply.roman, 'Das ghar ko bill bhej diya.');
   assert.equal(r.body.state.outbox.filter((m) => m.kind === 'bill').length, 10);
