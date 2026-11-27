@@ -5,7 +5,7 @@ import { handleUtterance, familyReply, takeAlert, sendNow } from '../core/dialog
 import { loadJsonl, freshState, ctxAt, NOW } from './helpers.js';
 
 for (const fx of loadJsonl('dialogs.jsonl')) {
-  test(`${fx.id}`, () => {
+  test(`${fx.id}${fx.review ? ` [${fx.review}]` : ''}`, () => {
     const state = freshState();
     let now = NOW;
     let lastSaved = null;

@@ -374,6 +374,10 @@ export function parseAnswer(text, pending, { homes, today }) {
       return { kind: 'unclear' };
     }
     case 'confirm_large': {
+      // A full sentence for another home is a new entry, not a new amount for this one (R-01).
+      if (full.intent === 'entry' && full.home && full.mode && full.home !== pending.draft.home) {
+        return { kind: 'new_entry' };
+      }
       const slots = extract(text, homes);
       if (slots.qty) return { kind: 'qty', qty: slots.qty };
       if (yes && !no) return { kind: 'yes' };
