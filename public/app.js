@@ -46,6 +46,8 @@ const app = {
   mode: 'browser', // "browser" | "server" | "none"
   holding: false,
   listening: false,
+  busy: false, // a request (alert, speech-to-text or utterance) is in flight: ignore new ones (R-08)
+  turn: 0, // bumped by every send and press, so an older reply never overwrites a newer one
   session: null,
   capTimer: null,
   ringTimer: null,
@@ -179,10 +181,11 @@ function stopRing() {
 }
 
 async function press() {
-  if (app.listening) return;
+  if (app.listening || app.busy) return;
   cancelAnswerWindow();
   stopSpeaking();
   app.holding = true;
+  const turn = ++app.turn;
   if (app.mode === 'none') {
     setPtt('disabled');
     if (!window.isSecureContext) showBanner('insecure');
@@ -190,15 +193,25 @@ async function press() {
   }
   if (app.view?.alerts > 0) {
     // A family flagged an entry: he hears that first, then speaks the fix.
-    const r = await api('/api/alerts/next', {});
+    app.busy = true;
+    let r;
+    try {
+      r = await api('/api/alerts/next', {});
+    } catch {
+      showBanner('slow');
+      return;
+    } finally {
+      app.busy = false;
+    }
     applyState(r.state);
     if (r.alert) {
       showReply(r.alert, 'A family replied "galat" to a message. Say the corrected entry.');
       setPtt('speaking');
       await speak(r.alert);
+      if (turn !== app.turn) return;
       setPtt('idle');
     }
-    if (!app.holding) return;
+    if (!app.holding || app.listening || turn !== app.turn) return;
   }
   startListening(false);
 }
@@ -278,24 +291,30 @@ async function handleRecording(r, auto) {
     return send('', 'voice');
   }
   hideBanner('noAudio');
+  if (app.busy) return;
+  app.busy = true;
   setPtt('thinking');
+  let out;
   try {
-    const out = await api('/api/stt', r.wav, { allowError: true, timeout: 15000 });
-    if (out.status === 200) {
-      hideBanner('serverFailed');
-      return send(out.text, 'voice');
-    }
-    if (out.status === 502 || out.status === 503) {
-      showBanner('serverFailed');
-      app.mode = SpeechRec ? 'browser' : 'none';
-      renderStatus();
-    }
-    showReply({ roman: 'Phir se boliye.', deva: 'फिर से बोलिए।' }, out.message || 'Speech-to-text failed. Please say it again.');
+    out = await api('/api/stt', r.wav, { allowError: true, timeout: 15000 });
   } catch {
     showBanner('slow');
-  } finally {
     setPtt('idle');
+    return;
+  } finally {
+    app.busy = false;
   }
+  if (out.status === 200) {
+    hideBanner('serverFailed');
+    return send(out.text, 'voice');
+  }
+  if (out.status === 502 || out.status === 503) {
+    showBanner('serverFailed');
+    app.mode = SpeechRec ? 'browser' : 'none';
+    renderStatus();
+  }
+  showReply({ roman: 'Phir se boliye.', deva: 'फिर से बोलिए।' }, out.message || 'Speech-to-text failed. Please say it again.');
+  setPtt('idle');
 }
 
 // ---------- answer window ----------
@@ -311,7 +330,18 @@ function cancelAnswerWindow() {
 
 // ---------- sending ----------
 async function send(text, source, extras = {}) {
+  // One utterance at a time: a second chip tap or answer while the first is in flight is ignored,
+  // and a newer turn (another send, or a press) takes over from an older one still speaking (R-08).
+  if (app.busy) return;
+  if (app.listening && source !== 'voice') {
+    // An answer button or chip tapped during the answer window wins over the mic.
+    app.session?.abort();
+    finishListening(() => {});
+  }
+  app.busy = true;
+  const turn = ++app.turn;
   cancelAnswerWindow();
+  stopSpeaking();
   setPtt('thinking');
   showTranscript(text || '(silence)', false);
   let r;
@@ -322,12 +352,15 @@ async function send(text, source, extras = {}) {
     setPtt('idle');
     showBanner('slow');
     return;
+  } finally {
+    app.busy = false;
   }
   applyState(r.state);
   showReply(r.reply, gloss(r), r.note);
   renderParse(r.parse);
   setPtt('speaking');
   await speak(r.reply);
+  if (turn !== app.turn) return;
   setPtt('idle');
   if (r.state.pending && source === 'voice') openAnswerWindow();
 }
@@ -555,7 +588,7 @@ function wire() {
   $('typeForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const text = $('typeBox').value.trim();
-    if (!text) return;
+    if (!text || app.busy) return; // keep the typed text while another request is in flight
     $('typeBox').value = '';
     send(text, 'text');
   });
