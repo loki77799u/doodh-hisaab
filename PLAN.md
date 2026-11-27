@@ -774,9 +774,24 @@ Note down: where he hesitates, words that were misheard, time per task, and his 
 5. Have a friend run `git clone` and then `docker compose up` on their machine. Fix anything they hit.
 
 ### 10.4 Review status
-| ID | Severity | Status | Commit |
-|---|---|---|---|
-| — | — | (filled in during the build) | — |
+Review #1 (reviewed at `25b96c2`, 27 Nov). Regression tests are tagged with the finding ID in the test name (`P42 [R-03] …`).
+
+| ID | Severity | Finding | Status | Commit | Test |
+|---|---|---|---|---|---|
+| R-01 | Blocker | New entry for another home during "Pakka?" saved to the asked home | Fixed | `40337b4` | D11 |
+| R-02 | Blocker | "haan, das liter" re-asked "Pakka?" forever | Fixed | `3c6da7c` | D12–D14 |
+| R-03 | Blocker | "kal do liter nahi diya tha" saved 2 L instead of a day off | Fixed | `17178d9` | P42–P44 |
+| R-04 | Blocker | Server-mode answer-window silence showed a mic error and parked the question | Fixed; check in the live Chrome test | `66cbe25` | manual |
+| R-05 | Major | "500 ml" read as 500 L; packet homes confirmed in liters | Fixed | `da977e7` | P45–P48, D15–D16 |
+| R-06 | Major | Start beep before the mic opened (clipped first syllable); quick tap showed "no sound" | Fixed; check in the live Chrome test | `db915eb` | manual |
+| R-07 | Major | No `trust proxy`: all hosted users shared one rate-limit bucket | Fixed (`TRUST_PROXY`, default 1) | `e5b6f8a` | api test |
+| R-08 | Major | Overlapping presses, chip taps and replies | Fixed; check in the live Chrome test | `873e009` | manual |
+| R-09 | Major | "kam" down to zero said "0 liter" | Fixed | `ce84149` | P49–P50, ledger test |
+| R-10 | Minor | "a 2 extra" read as wing A-2 | Fixed | `acc615f` | P51–P53 |
+| R-11 | Minor | Family sahi/galat buttons shown while the message was still queued | Fixed | `da3c1c6` | manual |
+| R-12 | Minor | Test-count drift, `pendingView` null for bill/AI questions, dead code | Fixed | `5157b1f` | api test |
+
+Found while fixing, not in the review (open): "Gupta ji B-102 aaj band" still asks "Kaunse Gupta ji?" even though the number names B-102, because the second Gupta's name score (0.9) breaks the confidence gap. "B 102 aaj band" alone saves correctly.
 
 ---
 
