@@ -4,6 +4,9 @@
 
 export const SpeechRec = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
 
+/** A press shorter than this is an accidental tap, not a silent recording (R-06). */
+export const MIN_PRESS_MS = 250;
+
 let beepCtx = null;
 /** Short tone: 880 Hz when listening starts, 440 Hz when it stops. */
 export function beep(freq) {
@@ -24,8 +27,11 @@ export function beep(freq) {
   }
 }
 
-/** Live recognition in the browser. `auto` = answer window (stops by itself after speech). */
-export function browserSession({ auto, onInterim, onDone, onError }) {
+/**
+ * Live recognition in the browser. `auto` = answer window (stops by itself after speech).
+ * `onStart` fires once the mic is really capturing, so the start beep doesn't clip the first word.
+ */
+export function browserSession({ auto, onStart, onInterim, onDone, onError }) {
   const rec = new SpeechRec();
   rec.lang = 'hi-IN';
   rec.interimResults = true;
@@ -35,7 +41,12 @@ export function browserSession({ auto, onInterim, onDone, onError }) {
   let interim = '';
   let error = null;
   let ended = false;
+  let startedAt = 0;
 
+  rec.onaudiostart = () => {
+    startedAt = performance.now();
+    onStart?.();
+  };
   rec.onresult = (e) => {
     finals = [];
     interim = '';
@@ -55,6 +66,7 @@ export function browserSession({ auto, onInterim, onDone, onError }) {
     if (error && error !== 'no-speech') return onError(error);
     let text = finals.map((r) => r[0].transcript).join(' ').trim();
     if (!text) text = interim.trim();
+    if (!text && !auto && (!startedAt || performance.now() - startedAt < MIN_PRESS_MS)) return onDone({ tooShort: true });
     const one = finals.length === 1 ? finals[0] : null;
     const alternatives = one
       ? Array.from(one).map((a) => ({ text: a.transcript.trim(), confidence: a.confidence })).filter((a) => a.text)
@@ -69,9 +81,13 @@ export function browserSession({ auto, onInterim, onDone, onError }) {
   return { stop: () => rec.stop(), abort: () => { ended = true; rec.abort(); } };
 }
 
-/** Records the mic for the server. Reports "no audio" when the level never rises (wrong mic, muted). */
-export function serverSession({ auto, onLevel, onDone, onError }) {
+/**
+ * Records the mic for the server. Reports "no audio" when the level never rises (wrong mic, muted),
+ * and "too short" for a quick tap. `onStart` fires once the recorder is running (R-06).
+ */
+export function serverSession({ auto, onStart, onLevel, onDone, onError }) {
   let stopped = false;
+  let startedAt = 0;
   let recorder = null;
   let cleanup = () => {};
   const session = {
@@ -81,6 +97,11 @@ export function serverSession({ auto, onLevel, onDone, onError }) {
 
   navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
     .then((stream) => {
+      if (stopped) {
+        // Let go before the mic opened: an accidental tap.
+        stream.getTracks().forEach((t) => t.stop());
+        return onDone({ tooShort: true });
+      }
       const ctx = new AudioContext();
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 1024;
@@ -109,9 +130,15 @@ export function serverSession({ auto, onLevel, onDone, onError }) {
       const chunks = [];
       recorder = new MediaRecorder(stream);
       recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      recorder.onstart = () => {
+        startedAt = performance.now();
+        onStart?.();
+      };
       recorder.onstop = async () => {
         const quiet = peak < 0.01;
+        const short = !startedAt || performance.now() - startedAt < MIN_PRESS_MS;
         try {
+          if (short && !auto) return onDone({ tooShort: true });
           if (quiet) return onDone({ noAudio: true });
           const wav = await toWav16k(new Blob(chunks, { type: recorder.mimeType }), ctx);
           onDone({ wav });

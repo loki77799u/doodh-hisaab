@@ -210,15 +210,26 @@ function release() {
 
 function startListening(auto) {
   app.listening = true;
-  beep(880);
+  app.began = false;
   setPtt('listening');
   const limit = auto ? ANSWER_MS : MAX_MS;
-  runRing(limit);
   showTranscript('', true);
   clearTimeout(app.capTimer);
-  app.capTimer = setTimeout(() => app.session?.stop(), limit);
+  // The start beep, the ring and the time limit wait until the mic is really recording, so speaking
+  // on the beep doesn't lose the first syllable (R-06).
+  const begin = () => {
+    if (app.began || !app.listening) return;
+    app.began = true;
+    beep(880);
+    runRing(limit);
+    clearTimeout(app.capTimer);
+    app.capTimer = setTimeout(() => app.session?.stop(), limit);
+  };
+  // Some browsers never report that browser recognition started capturing.
+  if (app.mode !== 'server') app.capTimer = setTimeout(begin, 1500);
   const common = {
     auto,
+    onStart: begin,
     onInterim: (t) => showTranscript(t, true),
     onError: (code) => finishListening(() => micError(code)),
   };
@@ -232,7 +243,7 @@ function startListening(auto) {
 function finishListening(next) {
   clearTimeout(app.capTimer);
   stopRing();
-  if (app.listening) beep(440);
+  if (app.listening && app.began) beep(440);
   app.listening = false;
   app.session = null;
   setPtt('idle');
@@ -246,7 +257,12 @@ function micError(code) {
   else showBanner('noAudio');
 }
 
+function tooShort() {
+  showTranscript('Hold the button while you speak.', false);
+}
+
 function handleRecognition(r, auto) {
+  if (r.tooShort) return tooShort();
   if (r.noSpeech) {
     if (auto) return; // silence in the answer window: the question stays on screen
     showBanner('noAudio');
@@ -255,6 +271,7 @@ function handleRecognition(r, auto) {
 }
 
 async function handleRecording(r, auto) {
+  if (r.tooShort) return tooShort();
   if (r.noAudio) {
     if (auto) return; // silence in the answer window: the question and its buttons stay on screen (R-04)
     showBanner('noAudio');
