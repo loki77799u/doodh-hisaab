@@ -98,3 +98,11 @@ test('unknown API routes are JSON 404s', async () => {
   const res = await fetch(`${base}/api/nope`);
   assert.equal(res.status, 404);
 });
+
+test('R-07 trusts one proxy hop by default, so the rate limit is per user on a host', () => {
+  assert.equal(loadConfig({}).trustProxy, 1);
+  assert.equal(loadConfig({ TRUST_PROXY: '0' }).trustProxy, 0);
+  assert.equal(loadConfig({ TRUST_PROXY: 'yes' }).trustProxy, 1);
+  const { app } = createApp(loadConfig({}), { persist: false });
+  assert.equal(app.get('trust proxy'), 1);
+});

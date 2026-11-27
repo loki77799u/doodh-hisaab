@@ -68,6 +68,7 @@ docker compose up --build
 | `OPENAI_PARSE_MODEL` | Rewrite fallback when the parser can't read a sentence |
 | `DEMO_DATE` | `YYYY-MM-DD`, or `real` for today's date in India |
 | `UNDO_WINDOW_SEC` | Seconds before a family message is "sent" (default 30) |
+| `TRUST_PROXY` | Reverse-proxy hops to trust for the client IP in the rate limit (default 1; 0 if the app faces the internet directly) |
 
 Never commit `.env`; it is in `.gitignore`. If you host this publicly with a key, set a billing cap with the provider. The server also limits each IP to 30 speech or rewrite calls per 10 minutes.
 

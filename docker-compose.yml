@@ -14,4 +14,5 @@ services:
       OPENAI_PARSE_MODEL: ${OPENAI_PARSE_MODEL:-}
       DEMO_DATE: ${DEMO_DATE:-2026-11-28}
       UNDO_WINDOW_SEC: ${UNDO_WINDOW_SEC:-30}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
     restart: unless-stopped

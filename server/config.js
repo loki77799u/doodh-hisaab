@@ -33,6 +33,9 @@ export function loadConfig(env = process.env) {
     openaiParseModel: modelName(env.OPENAI_PARSE_MODEL, 'gpt-6-luna'),
     demoDate: /^\d{4}-\d{2}-\d{2}$/.test(demoDate) || demoDate === 'real' ? demoDate : '2026-11-28',
     undoWindowSec: Math.max(5, Number(env.UNDO_WINDOW_SEC) || 30),
+    // Hops of reverse proxy to trust for the client IP (Render, Railway and Fly put one in front).
+    // 0 when the app faces the internet directly, so X-Forwarded-For can't be spoofed.
+    trustProxy: /^\d+$/.test((env.TRUST_PROXY ?? '').trim()) ? Number(env.TRUST_PROXY) : 1,
     dataDir: env.DATA_DIR || fileURLToPath(new URL('../data/', import.meta.url)),
   };
 }

@@ -61,6 +61,9 @@ function pendingView(state) {
 export function createApp(config = loadConfig(), { persist = true } = {}) {
   const store = createStore(config, { persist });
   const app = express();
+  // Behind a host's proxy every request comes from the proxy; without this all users share one
+  // rate-limit bucket (R-07).
+  app.set('trust proxy', config.trustProxy);
   const undoWindowMs = config.undoWindowSec * 1000;
   const allowSpend = rateLimiter(30, 10 * 60 * 1000);
   const ctx = (now = Date.now()) => ({ today: store.today(), now, undoWindowMs });
