@@ -1,0 +1,42 @@
+{"id":"P01","in":"Flat 12, aaj do liter","expect":{"intent":"entry","mode":"set","home":"flat-12","liters":2,"from":"2026-11-28","to":"2026-11-28","needs":null},"reply":"Flat 12, aaj do liter. Likh liya."}
+{"id":"P02","in":"फ्लैट 12, आज दो लीटर","expect":{"intent":"entry","mode":"set","home":"flat-12","liters":2,"from":"2026-11-28","to":"2026-11-28","needs":null},"reply":"Flat 12, aaj do liter. Likh liya."}
+{"id":"P03","in":"flat twelve aaj 2 litre","expect":{"intent":"entry","mode":"set","home":"flat-12","liters":2,"from":"2026-11-28","to":"2026-11-28"}}
+{"id":"P04","in":"Sharma ji ko aaj dhai liter","expect":{"mode":"set","home":"flat-12","liters":2.5,"from":"2026-11-28","needs":null},"reply":"Flat 12, aaj dhai liter. Likh liya."}
+{"id":"P05","in":"Flat 12 aaj das nahi, do liter","expect":{"mode":"set","home":"flat-12","liters":2,"needs":null},"note":"self-correction: 'X nahi, Y' keeps Y; no >5 L question"}
+{"id":"P06","in":"Flat 12 aaj 1.5 L","expect":{"mode":"set","home":"flat-12","liters":1.5},"reply":"Flat 12, aaj dedh liter. Likh liya."}
+{"id":"P07","in":"flat 12 aaj do","expect":{"mode":"set","home":"flat-12","liters":2},"note":"bare final 'do' with no other quantity = 2"}
+{"id":"P08","in":"Flat 12 ko kal ek liter de do","expect":{"mode":"set","home":"flat-12","liters":1,"from":"2026-11-29","to":"2026-11-29"},"reply":"Flat 12, kal ek liter. Likh liya.","note":"'de do' is a command verb, so kal = tomorrow"}
+{"id":"P09","in":"Mehta ji aaj sava liter","expect":{"mode":"set","home":"flat-21","liters":1.25},"reply":"Flat 21, aaj sava liter. Likh liya."}
+{"id":"P10","in":"Verma ji, aadha liter extra","expect":{"mode":"add","home":"flat-3","liters":0.5,"from":"2026-11-28","to":"2026-11-28"},"reply":"Flat 3, aadha liter extra. Likh liya."}
+{"id":"P11","in":"Flat 12 aaj ek liter aur","expect":{"mode":"add","home":"flat-12","liters":1},"reply":"Flat 12, ek liter extra. Likh liya."}
+{"id":"P12","in":"Flat 15 paav liter extra","expect":{"mode":"add","home":"flat-15","liters":0.25},"reply":"Flat 15, paav liter extra. Likh liya."}
+{"id":"P13","in":"Verma ji aaj aadha liter kam","expect":{"mode":"add","home":"flat-3","liters":-0.5},"reply":"Flat 3, aaj aadha liter. Likh liya.","note":"read-back states the resulting amount"}
+{"id":"P14","in":"Flat 5, ek packet extra","expect":{"mode":"add","home":"flat-5","qty":{"value":1,"unit":"packet"},"liters":0.5},"reply":"Flat 5, ek packet extra. Likh liya."}
+{"id":"P15","in":"Khan sahab aaj do thaili","expect":{"mode":"set","home":"flat-5","qty":{"value":2,"unit":"packet"},"liters":1},"reply":"Flat 5, aaj do packet. Likh liya."}
+{"id":"P16","in":"Singh ji, kal se roz paune do liter","expect":{"mode":"set","home":"flat-4","liters":1.75,"from":"2026-11-29","to":null},"reply":"Flat 4, kal se roz paune do liter."}
+{"id":"P17","in":"Flat 12 kal dedh liter dena","expect":{"mode":"set","home":"flat-12","liters":1.5,"from":"2026-11-29","to":"2026-11-29"},"reply":"Flat 12, kal dedh liter. Likh liya."}
+{"id":"P18","in":"Flat 12 kal dedh liter","expect":{"mode":"set","home":"flat-12","liters":1.5,"from":null,"needs":"which_kal"},"reply":"Aane wala kal ya beeta hua kal?"}
+{"id":"P19","in":"Flat 12, kal do liter diya tha","expect":{"mode":"set","home":"flat-12","liters":2,"from":"2026-11-27","to":"2026-11-27"},"reply":"Flat 12, 27 Nov do liter. Likh liya."}
+{"id":"P20","in":"B-204 kal nahi liya tha","expect":{"mode":"skip","home":"b-204","from":"2026-11-27","to":"2026-11-27"},"reply":"B-204, 27 Nov band. Likh liya."}
+{"id":"P21","in":"बी 204 आज बंद","expect":{"mode":"skip","home":"b-204","from":"2026-11-28","to":"2026-11-28"},"reply":"B-204, aaj band. Likh liya."}
+{"id":"P22","in":"Flat 12 kal cancel","expect":{"intent":"entry","mode":"skip","home":"flat-12","from":"2026-11-29","to":"2026-11-29"},"reply":"Flat 12, kal band. Likh liya.","note":"'cancel' with a home = skip; alone = undo"}
+{"id":"P23","in":"Flat 21 parson band rahega","expect":{"mode":"skip","home":"flat-21","from":"2026-11-30","to":"2026-11-30"},"reply":"Flat 21, 30 Nov band. Likh liya."}
+{"id":"P24","in":"Joshi ji parson se band","expect":{"mode":"skip","home":"flat-15","from":"2026-11-30","to":null},"reply":"Flat 15, 30 Nov se band. Likh liya."}
+{"id":"P25","in":"Flat 9, phir se chalu","expect":{"mode":"resume","home":"flat-9","from":"2026-11-28","to":null},"reply":"Flat 9, aaj se chalu. Likh liya."}
+{"id":"P26","in":"Gupta ji, kal se teen din band","expect":{"mode":"skip","home":null,"candidates":[{"id":"b-102","score":0.9},{"id":"flat-7","score":0.9}],"from":"2026-11-29","to":"2026-12-01","needs":"which_home"},"reply":"Kaunse Gupta ji: B-wing ya 7 number?"}
+{"id":"P27","in":"7 number wale Gupta ji aaj band","expect":{"mode":"skip","home":"flat-7","from":"2026-11-28","needs":null},"reply":"Flat 7, aaj band. Likh liya."}
+{"id":"P28","in":"गुप्ता जी बी विंग वाले, आज आधा लीटर","expect":{"mode":"set","home":"b-102","liters":0.5,"needs":null},"reply":"Gupta ji B-wing, aaj aadha liter. Likh liya."}
+{"id":"P29","in":"Flat 21 das liter","expect":{"mode":"set","home":"flat-21","liters":10,"from":"2026-11-28","needs":"confirm_large"},"reply":"Das liter? Pakka?"}
+{"id":"P30","in":"Flat 13 aaj ek liter","expect":{"intent":"entry","home":null,"problem":"unknown_home"},"reply":"Flat 13 list mein nahi hai."}
+{"id":"P31","alts":[{"text":"flat 12 aaj do liter","confidence":0.55},{"text":"flat 21 aaj do liter","confidence":0.40}],"source":"voice","expect":{"mode":"set","liters":2,"candidates":[{"id":"flat-12","score":0.75},{"id":"flat-21","score":0.65}],"needs":"which_home"},"reply":"Flat 12 ya 21?","note":"n-best: 0.579*1.0+0.421*0.4 vs 0.579*0.4+0.421*1.0, ±0.01"}
+{"id":"P32","in":"Flat 12 aaj do liter","source":"voice","confidence":0.6,"expect":{"candidates":[{"id":"flat-12"},{"id":"flat-21"}],"needs":"which_home","reason":"twin_low_confidence"},"reply":"Flat 12 ya 21?"}
+{"id":"P33","in":"galat","expect":{"intent":"undo"}}
+{"id":"P34","in":"गलत","expect":{"intent":"undo"}}
+{"id":"P35","in":"Aaj kaun band hai?","expect":{"intent":"morning_list"},"reply":"Aaj teen ghar band: Gupta ji B-wing, B-204, Flat 9. Kul saadhe nau liter."}
+{"id":"P36","in":"आज कौन कौन बंद है","expect":{"intent":"morning_list"}}
+{"id":"P37","in":"Mahine ka bill banao","expect":{"intent":"month_bill","needs":"confirm_bill"},"reply":"Das ghar ke bill taiyaar, kul 20,962 rupaye. Bhej doon?"}
+{"id":"P38","in":"Bhaiya kitne ka hai?","expect":{"intent":"unknown","problem":"not_understood"},"reply":"Samjha nahi. Aise boliye: Flat 12, aaj do liter."}
+{"id":"P39","in":"","expect":{"intent":"empty"},"reply":"Awaaz saaf nahi aayi. Mic paas rakhkar phir boliye."}
+{"id":"P40","in":"Flat 12","expect":{"intent":"entry","home":"flat-12","mode":null,"problem":"no_change"},"reply":"Flat 12: kya likhun? Jaise: aaj do liter."}
+{"id":"P41","in":"मेहता जी, आज ढाई लीटर","expect":{"mode":"set","home":"flat-21","liters":2.5,"from":"2026-11-28"},"reply":"Flat 21, aaj dhai liter. Likh liya."}
+{"id":"T01","clock":"2026-11-27T23:30:00Z","demoDate":"real","expect":{"today":"2026-11-28"},"note":"05:00 IST is still 27 Nov in UTC"}

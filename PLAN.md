@@ -420,7 +420,7 @@ Test clock: **demo date 2026-11-28 (Saturday)**, with the seed state from §7. T
 {"id":"P23","in":"Flat 21 parson band rahega","expect":{"mode":"skip","home":"flat-21","from":"2026-11-30","to":"2026-11-30"},"reply":"Flat 21, 30 Nov band. Likh liya."}
 {"id":"P24","in":"Joshi ji parson se band","expect":{"mode":"skip","home":"flat-15","from":"2026-11-30","to":null},"reply":"Flat 15, 30 Nov se band. Likh liya."}
 {"id":"P25","in":"Flat 9, phir se chalu","expect":{"mode":"resume","home":"flat-9","from":"2026-11-28","to":null},"reply":"Flat 9, aaj se chalu. Likh liya."}
-{"id":"P26","in":"Gupta ji, kal se teen din band","expect":{"mode":"skip","home":null,"candidates":[{"id":"flat-7","score":0.9},{"id":"b-102","score":0.9}],"from":"2026-11-29","to":"2026-12-01","needs":"which_home"},"reply":"Kaunse Gupta ji: B-wing ya 7 number?"}
+{"id":"P26","in":"Gupta ji, kal se teen din band","expect":{"mode":"skip","home":null,"candidates":[{"id":"b-102","score":0.9},{"id":"flat-7","score":0.9}],"from":"2026-11-29","to":"2026-12-01","needs":"which_home"},"reply":"Kaunse Gupta ji: B-wing ya 7 number?"}
 {"id":"P27","in":"7 number wale Gupta ji aaj band","expect":{"mode":"skip","home":"flat-7","from":"2026-11-28","needs":null},"reply":"Flat 7, aaj band. Likh liya."}
 {"id":"P28","in":"गुप्ता जी बी विंग वाले, आज आधा लीटर","expect":{"mode":"set","home":"b-102","liters":0.5,"needs":null},"reply":"Gupta ji B-wing, aaj aadha liter. Likh liya."}
 {"id":"P29","in":"Flat 21 das liter","expect":{"mode":"set","home":"flat-21","liters":10,"from":"2026-11-28","needs":"confirm_large"},"reply":"Das liter? Pakka?"}
@@ -571,8 +571,8 @@ The homes are listed in route order. Names are generic, phone numbers are fake (
 |---|---|---|---|---|---|---|---|
 | flat-12 | Flat 12 | Sharma ji | — | 1 L | ₹60/L | शर्मा, फ्लैट 12 | +1 L on 15 Nov (guests). **Twin of Flat 21.** |
 | flat-21 | Flat 21 | Mehta ji | — | 1.5 L | ₹60/L | मेहता | **Twin of Flat 12.** |
-| flat-7 | Flat 7 | Gupta ji | 7 number wale | 2 L | ₹60/L | गुप्ता | Skipped 10–12 Nov. **Gupta #1.** |
-| b-102 | B-102 | Gupta ji | B-wing wale | 1 L | ₹60/L | गुप्ता, बी विंग | Skipped 27–29 Nov. Spoken as "Gupta ji B-wing". **Gupta #2.** |
+| b-102 | B-102 | Gupta ji | B-wing wale | 1 L | ₹60/L | गुप्ता, बी विंग | Skipped 27–29 Nov. Spoken as "Gupta ji B-wing". **Gupta #1.** |
+| flat-7 | Flat 7 | Gupta ji | 7 number wale | 2 L | ₹60/L | गुप्ता | Skipped 10–12 Nov. **Gupta #2.** |
 | b-204 | B-204 | Iyer ji | — | 1 L | ₹60/L | अय्यर, बी 204 | Skipped 28 Nov (today). |
 | flat-5 | Flat 5 | Khan sahab | — | 2 packets (0.5 L each) | ₹32/packet | खान, ख़ान | **Packet home.** |
 | flat-3 | Flat 3 | Verma ji | — | 1 L | ₹60/L | varma, वर्मा | — |

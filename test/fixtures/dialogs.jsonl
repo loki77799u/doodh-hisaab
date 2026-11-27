@@ -1,0 +1,10 @@
+{"id":"D01","steps":[{"say":"Gupta ji, kal se teen din band","reply":"Kaunse Gupta ji: B-wing ya 7 number?"},{"say":"B-wing wale","reply":"Gupta ji B-wing, kal se teen din band.","saved":{"home":"b-102","mode":"skip","from":"2026-11-29","to":"2026-12-01"}}]}
+{"id":"D02","steps":[{"say":"Flat 12 kal dedh liter","reply":"Aane wala kal ya beeta hua kal?"},{"say":"aane wala","reply":"Flat 12, kal dedh liter. Likh liya.","saved":{"home":"flat-12","mode":"set","liters":1.5,"from":"2026-11-29","to":"2026-11-29"}}]}
+{"id":"D03","steps":[{"say":"Flat 21 das liter","reply":"Das liter? Pakka?"},{"say":"nahi, do liter","reply":"Flat 21, aaj do liter. Likh liya.","saved":{"home":"flat-21","mode":"set","liters":2}}]}
+{"id":"D04","steps":[{"say":"Flat 12, aaj do liter","reply":"Flat 12, aaj do liter. Likh liya.","outbox":"queued"},{"say":"galat","reply":"Pichhli entry hata di.","undone":true,"outbox":"dropped"}]}
+{"id":"D05","steps":[{"say":"Gupta ji aaj band","reply":"Kaunse Gupta ji: B-wing ya 7 number?"},{"say":"pata nahi","reply":"Phir se boliye: B-wing ya 7 number?"},{"say":"hmm","reply":"Theek hai, baad mein poochhunga.","pending":1}]}
+{"id":"D06","steps":[{"say":"Mahine ka bill banao","reply":"Das ghar ke bill taiyaar, kul 20,962 rupaye. Bhej doon?"},{"say":"haan","reply":"Das ghar ko bill bhej diya.","outboxBills":10}]}
+{"id":"D07","steps":[{"say":"Flat 12, aaj do liter"},{"event":"send_now"},{"event":"family_reply","home":"flat-12","reply":"galat"},{"press":true,"alert":"Flat 12 ne aaj ki entry galat batayi."},{"say":"Flat 12 aaj ek liter","reply":"Flat 12, aaj ek liter. Likh liya."}]}
+{"id":"D08","steps":[{"say":"Flat 9 phir se chalu","reply":"Flat 9, aaj se chalu. Likh liya."},{"say":"Flat 9 phir se chalu","reply":"Flat 9 pehle se chalu hai."}]}
+{"id":"D09","steps":[{"say":"Flat 12, aaj do liter"},{"wait":31},{"say":"galat","reply":"Pichhli entry hata di. Family ko bata diya.","outbox":"correction"}]}
+{"id":"D10","steps":[{"say":"Gupta ji aaj band","reply":"Kaunse Gupta ji: B-wing ya 7 number?"},{"say":"Flat 12 aaj do liter","reply":"Flat 12, aaj do liter. Likh liya.","pending":1}]}
