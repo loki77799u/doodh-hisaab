@@ -223,7 +223,7 @@ function startListening(auto) {
     onError: (code) => finishListening(() => micError(code)),
   };
   if (app.mode === 'server') {
-    app.session = serverSession({ ...common, onDone: (r) => finishListening(() => handleRecording(r)) });
+    app.session = serverSession({ ...common, onDone: (r) => finishListening(() => handleRecording(r, auto)) });
   } else {
     app.session = browserSession({ ...common, onDone: (r) => finishListening(() => handleRecognition(r, auto)) });
   }
@@ -254,8 +254,9 @@ function handleRecognition(r, auto) {
   send(r.text, 'voice', { alternatives: r.alternatives, confidence: r.confidence });
 }
 
-async function handleRecording(r) {
+async function handleRecording(r, auto) {
   if (r.noAudio) {
+    if (auto) return; // silence in the answer window: the question and its buttons stay on screen (R-04)
     showBanner('noAudio');
     return send('', 'voice');
   }
