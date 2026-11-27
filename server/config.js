@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 // Reads settings from the environment. Keys stay on the server: nothing here is ever sent to the browser
 // except the words "ready" or "key not set".
 
@@ -26,12 +28,12 @@ export function loadConfig(env = process.env) {
     host: '0.0.0.0',
     sarvamKey: realKey(env.SARVAM_API_KEY),
     openaiKey: realKey(env.OPENAI_API_KEY),
-    sarvamSttModel: modelName(env.SARVAM_STT_MODEL, 'saarika:v2.5'),
+    sarvamSttModel: modelName(env.SARVAM_STT_MODEL, 'saaras:v4'),
     openaiSttModel: modelName(env.OPENAI_STT_MODEL, 'gpt-4o-mini-transcribe'),
-    openaiParseModel: modelName(env.OPENAI_PARSE_MODEL, 'gpt-4o-mini'),
+    openaiParseModel: modelName(env.OPENAI_PARSE_MODEL, 'gpt-6-luna'),
     demoDate: /^\d{4}-\d{2}-\d{2}$/.test(demoDate) || demoDate === 'real' ? demoDate : '2026-11-28',
     undoWindowSec: Math.max(5, Number(env.UNDO_WINDOW_SEC) || 30),
-    dataDir: env.DATA_DIR || new URL('../data/', import.meta.url).pathname,
+    dataDir: env.DATA_DIR || fileURLToPath(new URL('../data/', import.meta.url)),
   };
 }
 
