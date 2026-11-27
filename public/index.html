@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Doodh Hisaab</title>
+</head>
+<body>
+  <h1>Doodh Hisaab</h1>
+  <p id="status">Loading…</p>
+  <script>
+    fetch('/api/status').then(r => r.json()).then(s => {
+      document.getElementById('status').textContent =
+        `Sarvam: ${s.stt.sarvam} · OpenAI: ${s.stt.openai} · Demo date: ${s.demoDate}`;
+    });
+  </script>
+</body>
+</html>

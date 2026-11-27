@@ -1,0 +1,17 @@
+# Start with:  docker compose up
+# Then open:   http://localhost:3000   (use "localhost": the browser only allows the mic on localhost or HTTPS)
+# No .env file or API keys are needed. Keys are optional; see .env.example.
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      SARVAM_STT_MODEL: ${SARVAM_STT_MODEL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_STT_MODEL: ${OPENAI_STT_MODEL:-}
+      OPENAI_PARSE_MODEL: ${OPENAI_PARSE_MODEL:-}
+      DEMO_DATE: ${DEMO_DATE:-2026-11-28}
+      UNDO_WINDOW_SEC: ${UNDO_WINDOW_SEC:-30}
+    restart: unless-stopped

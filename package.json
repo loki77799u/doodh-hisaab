@@ -1,0 +1,19 @@
+{
+  "name": "doodh-hisaab",
+  "version": "0.1.0",
+  "description": "Voice-first milk ledger for doorstep milkmen. Runs with zero API keys.",
+  "private": true,
+  "type": "module",
+  "main": "server/index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test test/"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "5.3.0"
+  }
+}

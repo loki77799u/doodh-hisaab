@@ -17,6 +17,8 @@ patterns=(
   '(API_KEY|APIKEY|SECRET|TOKEN|subscription-key)["'"'"']?[[:space:]]*[:=][[:space:]]*["'"'"']?[A-Za-z0-9_.-]{20,}'
 )
 joined="$(IFS='|'; echo "${patterns[*]}")"
+# Values that are clearly placeholders (e.g. in .env.example) are not secrets.
+placeholder='[:=][[:space:]]*["'"'"']?(your[-_]|<|changeme|xxx|placeholder|replace)'
 found=0
 
 mask() { sed -E 's/([A-Za-z0-9_.-]{6})[A-Za-z0-9_.-]{8,}/\1…(hidden)/g'; }
@@ -27,7 +29,7 @@ if [[ "$mode" == "--staged" ]]; then
     echo "check-secrets: a .env file is staged. Unstage it: git restore --staged .env" >&2
     found=1
   fi
-  hits="$(git diff --cached -U0 --no-color | grep -E '^\+' | grep -vE '^\+\+\+' | grep -nE -- "$joined" || true)"
+  hits="$(git diff --cached -U0 --no-color | grep -E '^\+' | grep -vE '^\+\+\+' | grep -nE -- "$joined" | grep -viE -- "$placeholder" || true)"
   if [[ -n "$hits" ]]; then
     echo "check-secrets: possible secret in staged changes:" >&2
     echo "$hits" | mask >&2
@@ -39,13 +41,13 @@ elif [[ "$mode" == "--all" ]]; then
     git log --all --oneline -- .env >&2
     found=1
   fi
-  hits="$(git log -p --all --no-color | grep -E '^\+' | grep -vE '^\+\+\+' | grep -nE -- "$joined" || true)"
+  hits="$(git log -p --all --no-color | grep -E '^\+' | grep -vE '^\+\+\+' | grep -nE -- "$joined" | grep -viE -- "$placeholder" || true)"
   if [[ -n "$hits" ]]; then
     echo "check-secrets: possible secret in git history:" >&2
     echo "$hits" | mask >&2
     found=1
   fi
-  tree="$(git grep -nIE -- "$joined" || true)"
+  tree="$(git grep -nIE -- "$joined" | grep -viE -- "$placeholder" || true)"
   if [[ -n "$tree" ]]; then
     echo "check-secrets: possible secret in tracked files:" >&2
     echo "$tree" | mask >&2
