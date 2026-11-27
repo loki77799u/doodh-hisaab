@@ -1,0 +1,589 @@
+// Demo screen: push-to-talk, chips and text box all go through POST /api/utterance.
+// Everything user-provided is rendered with textContent (never innerHTML).
+import { SpeechRec, beep, browserSession, serverSession } from './voice.js';
+import { speak, stopSpeaking, voiceStatus } from './speak.js';
+
+const $ = (id) => document.getElementById(id);
+const MAX_MS = 8000;
+const ANSWER_MS = 5000;
+
+const CHIPS = [
+  { text: 'Aaj kaun band hai?', why: 'morning list' },
+  { text: 'Flat 12, aaj do liter', why: 'a change' },
+  { text: 'Galat', why: 'undo' },
+  { text: 'Gupta ji, kal se teen din band', why: 'two Guptas' },
+  { text: 'Flat 12 kal dedh liter', why: '"kal" unclear' },
+  { text: 'Verma ji, aadha liter extra', why: 'extra' },
+  { text: 'Flat 5, ek packet extra', why: 'packet home' },
+  { text: 'Flat 9, phir se chalu', why: 'restart' },
+  { text: 'B-204 kal nahi liya tha', why: 'past "kal"' },
+  { text: 'मेहता जी, आज ढाई लीटर', why: 'Devanagari' },
+  {
+    text: 'flat 12 aaj do liter', label: 'Noisy mic: Flat 12 or 21?', why: 'mishearing', source: 'voice',
+    alternatives: [{ text: 'flat 12 aaj do liter', confidence: 0.55 }, { text: 'flat 21 aaj do liter', confidence: 0.4 }],
+  },
+  { text: 'Flat 21 das liter', why: 'over 5 L' },
+  { text: 'Flat 13 aaj ek liter', why: 'not on route' },
+  { text: 'Bhaiya kitne ka hai?', why: 'off-topic' },
+  { text: 'Mahine ka bill banao', why: 'month bill' },
+];
+
+const BANNERS = {
+  insecure: { level: 'bad', hi: 'Mic sirf localhost ya HTTPS par chalta hai.', en: 'The mic only works on a secure page. Open http://localhost:3000 (not 0.0.0.0 or an IP address), or an HTTPS link. The text box and chips still work.' },
+  denied: { level: 'bad', hi: 'Mic ki permission band hai.', en: 'Microphone permission is blocked. Click the lock icon in the address bar → Microphone → Allow, then reload. You can type below meanwhile.' },
+  noMic: { level: 'bad', hi: 'Koi mic nahi mila.', en: 'No microphone found. Check your mic or earphones, then try again.' },
+  noAudio: { level: 'warn', hi: 'Awaaz nahi aayi.', en: 'No sound was heard. Is the right mic selected? Plugging in earphones can switch the mic.' },
+  noBrowserStt: { level: 'warn', hi: 'Is browser mein voice-to-text nahi hai.', en: 'This browser has no built-in speech-to-text. Use Chrome or Edge, or type below.' },
+  network: { level: 'warn', hi: 'Browser speech-to-text ko internet chahiye.', en: "The browser's speech-to-text needs internet. Type below to keep going." },
+  serverFailed: { level: 'warn', hi: 'Sarvam aur OpenAI dono fail.', en: 'Server speech-to-text failed. The next press uses the browser mic instead.' },
+  slow: { level: 'warn', hi: 'Der ho rahi hai.', en: 'That is taking long. Say it again, or type it.' },
+  noVoice: { level: 'warn', hi: 'hi-IN voice nahi mili.', en: 'No Hindi voice is installed in this browser, so replies are shown but not spoken.' },
+};
+
+const app = {
+  status: null,
+  view: null,
+  mode: 'browser', // "browser" | "server" | "none"
+  holding: false,
+  listening: false,
+  session: null,
+  capTimer: null,
+  ringTimer: null,
+  answerTimer: null,
+  clockOffset: 0,
+  prevSheet: new Map(),
+  bills: null,
+};
+
+// ---------- helpers ----------
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') node.className = v;
+    else if (k === 'text') node.textContent = v;
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null && v !== false) node.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat()) if (c !== null && c !== undefined && c !== false) node.append(c);
+  return node;
+}
+
+async function api(path, body, opts = {}) {
+  const res = await fetch(path, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: body instanceof Blob ? { 'Content-Type': 'audio/wav' } : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
+    signal: AbortSignal.timeout(opts.timeout ?? 10000),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok && !opts.allowError) throw Object.assign(new Error(data.message || `HTTP ${res.status}`), { status: res.status, data });
+  return { status: res.status, ...data };
+}
+
+const homeById = (id) => app.view?.homes.find((h) => h.id === id);
+const fmt = (n) => String(Number(Number(n).toFixed(2)));
+const qtyText = (home, liters) => (home.unit === 'packet'
+  ? `${fmt(liters / (home.packetLiters ?? 0.5))} packet`
+  : `${fmt(liters)} L`);
+const dateText = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+// ---------- banners and status ----------
+const shown = new Map();
+function showBanner(key) {
+  if (shown.has(key)) return;
+  const b = BANNERS[key];
+  const node = el('div', { class: `banner ${b.level === 'bad' ? 'bad' : ''}`, role: 'alert' },
+    el('div', {}, el('p', { class: 'hi', lang: 'hi', text: b.hi }), el('p', { text: b.en })),
+    el('button', { type: 'button', 'aria-label': 'Dismiss', text: '×', onclick: () => hideBanner(key) }));
+  shown.set(key, node);
+  $('banners').append(node);
+}
+function hideBanner(key) {
+  shown.get(key)?.remove();
+  shown.delete(key);
+}
+
+function pill(id, text, kind) {
+  const node = $(id);
+  node.textContent = text;
+  node.className = `pill ${kind}`;
+}
+
+function renderStatus() {
+  const s = app.status;
+  pill('stSarvam', `Sarvam: ${s.stt.sarvam}`, s.stt.sarvam === 'ready' ? 'ok' : 'off');
+  pill('stOpenai', `OpenAI: ${s.stt.openai}`, s.stt.openai === 'ready' ? 'ok' : 'off');
+  pill('stLlm', `AI fallback: ${s.llm.openai}`, s.llm.openai === 'ready' ? 'ok' : 'off');
+  const sttName = app.mode === 'server'
+    ? (s.stt.sarvam === 'ready' ? 'Sarvam' : 'OpenAI')
+    : app.mode === 'browser' ? 'Browser (hi-IN)' : 'not available';
+  pill('stStt', `Speech-to-text: ${sttName}`, app.mode === 'none' ? 'bad' : 'ok');
+}
+
+async function checkMic() {
+  if (!window.isSecureContext) {
+    showBanner('insecure');
+    pill('stMic', 'Mic: blocked (not a secure page)', 'bad');
+    return;
+  }
+  try {
+    const perm = await navigator.permissions.query({ name: 'microphone' });
+    const update = () => {
+      if (perm.state === 'denied') { showBanner('denied'); pill('stMic', 'Mic: blocked', 'bad'); }
+      else { hideBanner('denied'); pill('stMic', perm.state === 'granted' ? 'Mic: ready' : 'Mic: will ask on first press', perm.state === 'granted' ? 'ok' : 'warn'); }
+    };
+    update();
+    perm.onchange = update;
+  } catch {
+    pill('stMic', 'Mic: will ask on first press', 'warn');
+  }
+}
+
+function chooseMode() {
+  const s = app.status;
+  const serverReady = (s.stt.sarvam === 'ready' || s.stt.openai === 'ready') && window.MediaRecorder && navigator.mediaDevices;
+  if (!window.isSecureContext) app.mode = 'none';
+  else if (serverReady) app.mode = 'server';
+  else if (SpeechRec) app.mode = 'browser';
+  else {
+    app.mode = 'none';
+    showBanner('noBrowserStt');
+  }
+}
+
+// ---------- push-to-talk ----------
+function setPtt(state) {
+  const btn = $('ptt');
+  btn.classList.remove('listening', 'thinking', 'speaking', 'disabled');
+  if (state !== 'idle') btn.classList.add(state);
+  $('pttLabel').textContent = {
+    idle: 'Hold to speak', listening: 'Listening… let go to stop', thinking: 'Samajh raha hoon…',
+    speaking: 'Speaking…', disabled: 'Mic unavailable',
+  }[state];
+}
+
+function runRing(ms) {
+  const btn = $('ptt');
+  const start = performance.now();
+  clearInterval(app.ringTimer);
+  app.ringTimer = setInterval(() => {
+    const p = Math.min(1, (performance.now() - start) / ms);
+    btn.style.setProperty('--p', String(p));
+    if (p >= 1) clearInterval(app.ringTimer);
+  }, 50);
+}
+
+function stopRing() {
+  clearInterval(app.ringTimer);
+  $('ptt').style.setProperty('--p', '0');
+}
+
+async function press() {
+  if (app.listening) return;
+  cancelAnswerWindow();
+  stopSpeaking();
+  app.holding = true;
+  if (app.mode === 'none') {
+    setPtt('disabled');
+    if (!window.isSecureContext) showBanner('insecure');
+    return;
+  }
+  if (app.view?.alerts > 0) {
+    // A family flagged an entry: he hears that first, then speaks the fix.
+    const r = await api('/api/alerts/next', {});
+    applyState(r.state);
+    if (r.alert) {
+      showReply(r.alert, 'A family replied "galat" to a message. Say the corrected entry.');
+      setPtt('speaking');
+      await speak(r.alert);
+      setPtt('idle');
+    }
+    if (!app.holding) return;
+  }
+  startListening(false);
+}
+
+function release() {
+  app.holding = false;
+  if (app.listening && app.session) app.session.stop();
+}
+
+function startListening(auto) {
+  app.listening = true;
+  beep(880);
+  setPtt('listening');
+  const limit = auto ? ANSWER_MS : MAX_MS;
+  runRing(limit);
+  showTranscript('', true);
+  clearTimeout(app.capTimer);
+  app.capTimer = setTimeout(() => app.session?.stop(), limit);
+  const common = {
+    auto,
+    onInterim: (t) => showTranscript(t, true),
+    onError: (code) => finishListening(() => micError(code)),
+  };
+  if (app.mode === 'server') {
+    app.session = serverSession({ ...common, onDone: (r) => finishListening(() => handleRecording(r)) });
+  } else {
+    app.session = browserSession({ ...common, onDone: (r) => finishListening(() => handleRecognition(r, auto)) });
+  }
+}
+
+function finishListening(next) {
+  clearTimeout(app.capTimer);
+  stopRing();
+  if (app.listening) beep(440);
+  app.listening = false;
+  app.session = null;
+  setPtt('idle');
+  next();
+}
+
+function micError(code) {
+  if (code === 'not-allowed' || code === 'service-not-allowed') showBanner('denied');
+  else if (code === 'audio-capture') showBanner('noMic');
+  else if (code === 'network') showBanner('network');
+  else showBanner('noAudio');
+}
+
+function handleRecognition(r, auto) {
+  if (r.noSpeech) {
+    if (auto) return; // silence in the answer window: the question stays on screen
+    showBanner('noAudio');
+  } else hideBanner('noAudio');
+  send(r.text, 'voice', { alternatives: r.alternatives, confidence: r.confidence });
+}
+
+async function handleRecording(r) {
+  if (r.noAudio) {
+    showBanner('noAudio');
+    return send('', 'voice');
+  }
+  hideBanner('noAudio');
+  setPtt('thinking');
+  try {
+    const out = await api('/api/stt', r.wav, { allowError: true, timeout: 15000 });
+    if (out.status === 200) {
+      hideBanner('serverFailed');
+      return send(out.text, 'voice');
+    }
+    if (out.status === 502 || out.status === 503) {
+      showBanner('serverFailed');
+      app.mode = SpeechRec ? 'browser' : 'none';
+      renderStatus();
+    }
+    showReply({ roman: 'Phir se boliye.', deva: 'फिर से बोलिए।' }, out.message || 'Speech-to-text failed. Please say it again.');
+  } catch {
+    showBanner('slow');
+  } finally {
+    setPtt('idle');
+  }
+}
+
+// ---------- answer window ----------
+function openAnswerWindow() {
+  if (!$('autoListen').checked || app.mode === 'none' || app.holding) return;
+  app.answerTimer = setTimeout(() => {
+    if (!app.listening && app.view?.pending) startListening(true);
+  }, 300);
+}
+function cancelAnswerWindow() {
+  clearTimeout(app.answerTimer);
+}
+
+// ---------- sending ----------
+async function send(text, source, extras = {}) {
+  cancelAnswerWindow();
+  setPtt('thinking');
+  showTranscript(text || '(silence)', false);
+  let r;
+  try {
+    r = await api('/api/utterance', { text, source, ...extras });
+    hideBanner('slow');
+  } catch {
+    setPtt('idle');
+    showBanner('slow');
+    return;
+  }
+  applyState(r.state);
+  showReply(r.reply, gloss(r), r.note);
+  renderParse(r.parse);
+  setPtt('speaking');
+  await speak(r.reply);
+  setPtt('idle');
+  if (r.state.pending && source === 'voice') openAnswerWindow();
+}
+
+function gloss(r) {
+  const p = r.parse;
+  if (r.saved) {
+    const e = r.saved;
+    const home = homeById(e.homeId);
+    const what = e.mode === 'skip' ? 'no milk'
+      : e.mode === 'resume' ? 'delivery restarts'
+        : e.mode === 'add' ? (e.liters > 0 ? `${qtyText(home, e.liters)} extra` : `${qtyText(home, -e.liters)} less`)
+          : qtyText(home, e.liters) + (e.to === null ? ' every day' : '');
+    const when = e.to === null ? `from ${dateText(e.from)}` : e.to === e.from ? `on ${dateText(e.from)}` : `${dateText(e.from)} to ${dateText(e.to)}`;
+    return `Saved for ${home.label} (${home.name}): ${what} ${when}. The family's WhatsApp goes out in ${app.view.undoWindowSec} s unless you say "galat".`;
+  }
+  if (r.undone) return 'Removed the last entry. Nothing will be sent for it (or a correction was sent).';
+  const asked = {
+    which_home: 'Not sure which home, so it asks instead of guessing. Nothing saved yet.',
+    which_kal: '"Kal" can mean yesterday or tomorrow; it asks which. Nothing saved yet.',
+    confirm_large: 'More than 5 liters is unusual, so it double-checks.',
+    confirm_bill: 'Bills are ready. Say "haan" to send every family its day-by-day bill.',
+    confirm_llm: 'The AI fallback rewrote the sentence. It is saved only after you confirm.',
+  }[r.asked];
+  if (asked) return asked;
+  if (/pehle se chalu/.test(r.reply.roman)) return 'Delivery is already on. Nothing changed.';
+  if (/bill bhej diya/.test(r.reply.roman)) return 'Day-by-day bills sent to every family (see WhatsApp).';
+  if (/baad mein/.test(r.reply.roman)) return 'No clear answer twice, so it is parked in Pending.';
+  if (!p) return '';
+  if (p.intent === 'morning_list') return 'Morning check: homes with no milk today, and the total to carry.';
+  if (p.intent === 'empty') return 'Nothing was heard, so nothing was saved.';
+  if (p.intent === 'unknown') return 'Not a milk entry, so nothing was saved.';
+  return {
+    unknown_home: 'That home is not on the route. Nothing saved.',
+    no_change: 'The home is clear, but not the change. Nothing saved.',
+    no_home: 'No home was named. Nothing saved.',
+    bad_quantity: 'That quantity does not look right. Nothing saved.',
+    date_out_of_range: 'That date is too far away. Nothing saved.',
+  }[p.problem] ?? '';
+}
+
+// ---------- rendering ----------
+function showTranscript(text, interim) {
+  const t = $('transcript');
+  t.textContent = text || (interim ? 'Listening…' : '—');
+  t.classList.toggle('interim', !!interim);
+}
+
+function showReply(reply, glossText, note) {
+  $('replyBox').hidden = false;
+  $('replyRoman').textContent = reply.roman;
+  $('replyDeva').textContent = reply.deva;
+  $('gloss').textContent = glossText || '';
+  $('note').hidden = !note;
+  $('note').textContent = note || '';
+}
+
+function renderQuestion() {
+  const p = app.view.pending;
+  $('question').hidden = !p;
+  const box = $('answers');
+  box.replaceChildren();
+  if (!p) return;
+  for (const a of p.answers) {
+    box.append(el('button', { type: 'button', text: a.label, onclick: () => send(a.say, 'chip') }));
+  }
+}
+
+function renderParse(p) {
+  const dl = $('parseView');
+  dl.replaceChildren();
+  $('trace').textContent = '';
+  if (!p) {
+    dl.append(el('dt', { text: 'answer' }), el('dd', { text: 'Read as an answer to the open question.' }));
+    return;
+  }
+  const rows = [
+    ['intent', p.intent],
+    ['mode', p.mode],
+    ['home', p.home ? `${homeById(p.home)?.label} (${p.home})` : null],
+    ['candidates', p.candidates?.length ? p.candidates.map((c) => `${homeById(c.id)?.label} ${c.score}`).join(' · ') : null],
+    ['quantity', p.qty ? `${fmt(p.qty.value)} ${p.qty.unit}${p.liters !== null ? ` = ${fmt(p.liters)} L` : ''}` : null],
+    ['dates', p.from ? `${p.from} → ${p.to ?? 'open-ended'}` : p.needs === 'which_kal' ? 'kal: direction unclear' : null],
+    ['asks', p.needs],
+    ['problem', p.problem],
+    ['why', p.reason],
+    ['read by', p.source === 'llm' ? 'AI rewrite + parser' : 'built-in parser (no AI)'],
+  ];
+  for (const [k, v] of rows) if (v) dl.append(el('dt', { text: k }), el('dd', { text: String(v) }));
+  $('trace').textContent = p.trace?.join('  ') ?? '';
+}
+
+function renderRoute() {
+  const v = app.view;
+  const list = $('route');
+  const tmr = new Map(v.tomorrow.map((r) => [r.homeId, r]));
+  list.replaceChildren();
+  for (const row of v.sheet) {
+    const h = homeById(row.homeId);
+    const badge = row.status === 'skip' ? el('span', { class: 'badge skip', text: 'band' })
+      : row.status === 'extra' ? el('span', { class: 'badge extra', text: 'extra' })
+        : row.status === 'less' ? el('span', { class: 'badge less', text: 'kam' }) : null;
+    const t = tmr.get(row.homeId);
+    const li = el('li', {},
+      el('div', {}, el('span', { class: 'who', text: h.label }), badge),
+      el('div', { class: 'qty', text: row.liters === 0 ? '—' : qtyText(h, row.liters) }),
+      el('div', { class: 'sub', text: `${h.name} · usual ${qtyText(h, h.usual)} · ₹${h.price}/${h.priceUnit === 'packet' ? 'packet' : 'L'}` }),
+      el('div', { class: 'tmr', text: `kal: ${t.liters === 0 ? 'band' : qtyText(h, t.liters)}` }));
+    const key = `${row.liters}|${t.liters}`;
+    if (app.prevSheet.has(row.homeId) && app.prevSheet.get(row.homeId) !== key) li.classList.add('flash');
+    app.prevSheet.set(row.homeId, key);
+    list.append(li);
+  }
+  $('routeTotal').textContent = `${dateText(v.today)} · ${v.morning.off.length} off · ${fmt(v.morning.total)} L to carry`;
+}
+
+function secondsLeft(msg) {
+  return Math.max(0, Math.ceil((msg.sendAt - (Date.now() + app.clockOffset)) / 1000));
+}
+
+function renderOutbox() {
+  const list = $('outbox');
+  list.replaceChildren();
+  for (const m of app.view.outbox) {
+    const home = homeById(m.homeId);
+    const status = m.status === 'queued' ? `sending in ${secondsLeft(m)} s`
+      : m.status === 'dropped' ? 'not sent (undone)' : 'sent ✓✓';
+    const actions = el('div', { class: 'actions' });
+    if (m.status === 'queued') actions.append(el('button', { type: 'button', text: 'Send now', onclick: () => post(`/api/outbox/${m.id}/send-now`) }));
+    if (m.kind === 'change' && m.status !== 'dropped') {
+      if (m.familyReply) actions.append(el('span', { class: 'reply-tag', text: `Family replied: ${m.familyReply}` }));
+      else {
+        actions.append(
+          el('button', { type: 'button', text: 'Family: sahi ✓', onclick: () => post(`/api/outbox/${m.id}/reply`, { reply: 'sahi' }) }),
+          el('button', { type: 'button', text: 'Family: galat ✗', onclick: () => post(`/api/outbox/${m.id}/reply`, { reply: 'galat' }) }),
+        );
+      }
+    }
+    list.append(el('li', { class: `msg ${m.status}`, 'data-id': m.id },
+      el('div', { class: 'meta' }, el('span', { text: `To ${home?.label} · ${m.to}` }), el('span', { class: 'when', text: status })),
+      el('div', { class: 'text', text: m.text }),
+      actions.childNodes.length ? actions : null));
+  }
+}
+
+async function renderBill() {
+  const select = $('billHome');
+  if (!select.options.length) {
+    for (const h of app.view.homes) select.append(el('option', { value: h.id, text: `${h.label} · ${h.name}` }));
+  }
+  $('billTotal').textContent = `All homes: ₹${app.view.billTotal.toLocaleString('en-IN')}`;
+  if (!app.bills) app.bills = await api('/api/bills');
+  const bill = app.bills.bills.find((b) => b.homeId === select.value);
+  const home = homeById(select.value);
+  if (!bill || !home) return;
+  const rows = bill.days.map((d) => el('tr', { class: d.note === 'band' ? 'band' : d.note === 'extra' ? 'extra' : '' },
+    el('td', { text: dateText(d.date) }),
+    el('td', { class: 'num', text: d.liters === 0 ? '—' : qtyText(home, d.liters) }),
+    el('td', { text: d.note })));
+  const table = el('table', {},
+    el('thead', {}, el('tr', {}, el('th', { text: 'Date' }), el('th', { class: 'num', text: 'Milk' }), el('th', { text: '' }))),
+    el('tbody', {}, rows),
+    el('tfoot', {}, el('tr', {}, el('td', { text: 'Total' }), el('td', { class: 'num', text: qtyText(home, bill.totalLiters) }),
+      el('td', { text: `₹${bill.amount.toLocaleString('en-IN')}` }))));
+  $('bill').replaceChildren(el('div', { class: 'bill-wrap' }, table));
+}
+
+function renderParked() {
+  const parked = app.view.parked;
+  $('parkedCard').hidden = !parked.length;
+  $('parked').replaceChildren(...parked.map((p) => el('li', { text: `"${p.transcript}" (${p.kind.replace('_', ' ')})` })));
+}
+
+function applyState(view) {
+  if (!view) return;
+  app.view = view;
+  app.clockOffset = view.now - Date.now();
+  app.bills = null;
+  $('demoDate').value = view.today;
+  renderRoute();
+  renderOutbox();
+  renderQuestion();
+  renderParked();
+  renderBill();
+}
+
+async function post(path, body = {}) {
+  const r = await api(path, body);
+  applyState(r.state);
+}
+
+function renderChips() {
+  $('chips').replaceChildren(...CHIPS.map((c) => el('button', {
+    type: 'button', class: 'chip', lang: 'hi',
+    onclick: () => send(c.text, c.source ?? 'chip', c.alternatives ? { alternatives: c.alternatives } : {}),
+  }, c.label ?? c.text, el('span', { class: 'why', text: c.why }))));
+}
+
+// ---------- wiring ----------
+function wire() {
+  const btn = $('ptt');
+  btn.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    btn.setPointerCapture?.(e.pointerId);
+    press();
+  });
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointercancel', release);
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); press(); } });
+  btn.addEventListener('keyup', (e) => { if (e.key === 'Enter') release(); });
+
+  const typing = () => ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Space' || e.repeat || typing()) return;
+    e.preventDefault();
+    press();
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code !== 'Space' || typing()) return;
+    e.preventDefault();
+    release();
+  });
+
+  $('typeForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = $('typeBox').value.trim();
+    if (!text) return;
+    $('typeBox').value = '';
+    send(text, 'text');
+  });
+  $('billHome').addEventListener('change', renderBill);
+  $('demoDate').addEventListener('change', (e) => e.target.value && post('/api/demo/date', { date: e.target.value }));
+  $('realDate').addEventListener('click', () => post('/api/demo/date', { date: 'real' }));
+  $('reset').addEventListener('click', async () => {
+    if (!window.confirm('Reset the demo to the starting data?')) return;
+    await post('/api/demo/reset');
+    $('replyBox').hidden = true;
+    showTranscript('', false);
+  });
+
+  // Countdown for queued messages; refresh when one is due.
+  setInterval(() => {
+    if (!app.view) return;
+    let due = false;
+    for (const m of app.view.outbox) {
+      if (m.status !== 'queued') continue;
+      const left = secondsLeft(m);
+      const node = document.querySelector(`.msg[data-id="${m.id}"] .when`);
+      if (node) node.textContent = `sending in ${left} s`;
+      if (left === 0) due = true;
+    }
+    if (due) api('/api/state').then(applyState).catch(() => {});
+  }, 1000);
+}
+
+async function init() {
+  renderChips();
+  wire();
+  try {
+    app.status = await api('/api/status');
+    chooseMode();
+    renderStatus();
+    applyState(await api('/api/state'));
+  } catch {
+    showBanner('slow');
+  }
+  checkMic();
+  // Voices load late in some browsers; check once they have had a moment.
+  setTimeout(() => {
+    const v = voiceStatus();
+    if (!v && 'speechSynthesis' in window) showBanner('noVoice');
+    $('status').append(el('li', { class: `pill ${v === 'hi-IN' ? 'ok' : 'warn'}`, text: `Voice: ${v ?? 'none'}` }));
+  }, 1500);
+}
+
+init();

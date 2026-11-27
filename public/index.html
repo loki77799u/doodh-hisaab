@@ -2,17 +2,131 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Doodh Hisaab: a voice-first milk ledger for doorstep milkmen. Speak a change at the door; it is saved, read back and sent to the family.">
+  <meta name="color-scheme" content="light dark">
   <title>Doodh Hisaab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f766e'/%3E%3Cpath d='M24 14h16v6l4 8v20a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4V28l4-8z' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <h1>Doodh Hisaab</h1>
-  <p id="status">Loading…</p>
-  <script>
-    fetch('/api/status').then(r => r.json()).then(s => {
-      document.getElementById('status').textContent =
-        `Sarvam: ${s.stt.sarvam} · OpenAI: ${s.stt.openai} · Demo date: ${s.demoDate}`;
-    });
-  </script>
+  <header class="top">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14"/><path d="M24 14h16v6l4 8v20a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4V28l4-8z"/></svg>
+      <div>
+        <h1>Doodh Hisaab</h1>
+        <p class="tagline">Voice milk ledger for doodhwalas. Speak a change at the door; it is saved, read back and sent to the family.</p>
+      </div>
+    </div>
+    <div class="demo-date">
+      <label for="demoDate">Demo date</label>
+      <input type="date" id="demoDate">
+      <button type="button" class="link" id="realDate" title="Use today's date in India (IST)">Use today</button>
+    </div>
+  </header>
+
+  <ul class="status" id="status" aria-label="Voice services">
+    <li class="pill" id="stMic">Mic: checking…</li>
+    <li class="pill" id="stStt">Speech-to-text: checking…</li>
+    <li class="pill" id="stSarvam">Sarvam: …</li>
+    <li class="pill" id="stOpenai">OpenAI: …</li>
+    <li class="pill" id="stLlm">AI fallback: …</li>
+  </ul>
+
+  <div id="banners" class="banners" aria-live="assertive"></div>
+
+  <main class="layout">
+    <section class="col talk" aria-label="Speak">
+      <div class="card talk-card">
+        <button type="button" id="ptt" class="ptt" aria-describedby="pttHint">
+          <span class="ring" id="ring" aria-hidden="true"></span>
+          <svg class="mic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3" fill="none" stroke-width="2" stroke-linecap="round"/></svg>
+          <span class="ptt-label" id="pttLabel">Hold to speak</span>
+        </button>
+        <p class="hint" id="pttHint">Hold the button or the <kbd>Space</kbd> bar, speak in Hindi or Hinglish, then let go. Up to 8 seconds.</p>
+
+        <div class="heard">
+          <span class="muted">Heard</span>
+          <p id="transcript" class="transcript">—</p>
+        </div>
+
+        <div class="reply" id="replyBox" hidden>
+          <p class="reply-roman" id="replyRoman"></p>
+          <p class="reply-deva" id="replyDeva" lang="hi"></p>
+          <p class="gloss" id="gloss"></p>
+          <p class="note" id="note" hidden></p>
+        </div>
+
+        <div class="question" id="question" hidden>
+          <p class="muted">Answer by voice, or tap:</p>
+          <div class="answers" id="answers"></div>
+        </div>
+
+        <form id="typeForm" class="type-form" autocomplete="off">
+          <label for="typeBox" class="sr-only">Type instead of speaking</label>
+          <input id="typeBox" type="text" maxlength="300" placeholder="Or type: Flat 12, aaj do liter" lang="hi">
+          <button type="submit">Send</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Try these <span class="muted small">(same path as the mic)</span></h2>
+        <div class="chips" id="chips"></div>
+      </div>
+
+      <details class="card parse" id="parseCard">
+        <summary>What the parser understood</summary>
+        <dl id="parseView" class="kv"></dl>
+        <p class="trace" id="trace"></p>
+      </details>
+    </section>
+
+    <section class="col side" aria-label="Ledger">
+      <div class="card">
+        <div class="card-head">
+          <h2>Today's route</h2>
+          <span class="muted small" id="routeTotal"></span>
+        </div>
+        <ol class="route" id="route"></ol>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Family WhatsApp <span class="muted small">(simulated)</span></h2>
+        </div>
+        <p class="muted small">Each change is sent after the undo window. Tap <b>galat</b> as the family to flag a mistake: the milkman hears it on his next press.</p>
+        <ul class="outbox" id="outbox"></ul>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Month bill</h2>
+          <span class="muted small" id="billTotal"></span>
+        </div>
+        <label for="billHome" class="sr-only">Home</label>
+        <select id="billHome"></select>
+        <div id="bill" class="bill"></div>
+      </div>
+
+      <div class="card" id="parkedCard" hidden>
+        <h2>Pending <span class="muted small">(asked twice, no clear answer)</span></h2>
+        <ul class="parked" id="parked"></ul>
+      </div>
+
+      <div class="card tools">
+        <label class="check"><input type="checkbox" id="autoListen" checked> Listen for 5 s after a question</label>
+        <div class="tool-row">
+          <button type="button" id="reset" class="secondary">Reset demo</button>
+          <a href="/api/log" class="link" download>Download phrase log</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Works with no API keys: the built-in Hinglish parser does the understanding. The screen is for demos; the milkman uses voice only.</p>
+  </footer>
+
+  <script type="module" src="app.js"></script>
 </body>
 </html>

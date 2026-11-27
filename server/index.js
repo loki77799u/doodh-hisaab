@@ -45,7 +45,8 @@ function pendingView(state) {
   const optionLabel = (id) => {
     const h = state.homes.find((x) => x.id === id);
     const sameName = p.options.length === 2 && p.options.every((o) => state.homes.find((x) => x.id === o).name === h.name);
-    return { id, say: sameName && h.qualifier ? `${h.qualifier.roman} wale` : h.label, label: h.spoken.roman };
+    const say = sameName && h.qualifier ? `${h.qualifier.roman} wale` : h.label;
+    return { id, say, label: say };
   };
   let question = null;
   if (p.kind === 'which_home') question = whichHomeQuestion(state.homes, p.options).roman;
@@ -140,7 +141,10 @@ export function createApp(config = loadConfig(), { persist = true } = {}) {
       }
     }
     store.save();
-    res.json({ reply: result.reply, parse: result.parse ?? null, asked: result.asked ?? null, note, state: view() });
+    res.json({
+      reply: result.reply, parse: result.parse ?? null, asked: result.asked ?? null,
+      saved: result.saved ?? null, undone: result.undone ?? null, note, state: view(),
+    });
   });
 
   app.post('/api/stt', express.raw({ type: ['audio/*', 'application/octet-stream'], limit: '1mb' }), async (req, res) => {
