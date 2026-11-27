@@ -43,3 +43,7 @@
 {"id":"P42","review":"R-03","in":"Flat 12, kal do liter nahi diya tha","expect":{"intent":"entry","mode":"skip","home":"flat-12","liters":null,"from":"2026-11-27","to":"2026-11-27"},"reply":"Flat 12, 27 Nov band. Likh liya.","note":"a real 'nahi' with a quantity is a day off, never a set"}
 {"id":"P43","review":"R-03","in":"फ्लैट 12 कल दो लीटर नहीं दिया था","expect":{"mode":"skip","home":"flat-12","from":"2026-11-27","to":"2026-11-27"}}
 {"id":"P44","review":"R-03","in":"Verma ji aadha liter extra nahi","expect":{"intent":"entry","mode":null,"home":"flat-3","problem":"no_change"},"note":"'extra nahi' is unclear: ask, save nothing"}
+{"id":"P45","review":"R-05","in":"Flat 12 aaj 500 ml","expect":{"mode":"set","home":"flat-12","qty":{"value":0.5,"unit":"liter"},"liters":0.5,"needs":null},"reply":"Flat 12, aaj aadha liter. Likh liya.","note":"ml is converted to liters"}
+{"id":"P46","review":"R-05","in":"फ्लैट 12 आज 250 मिली एक्स्ट्रा","expect":{"mode":"add","home":"flat-12","liters":0.25,"needs":null}}
+{"id":"P47","review":"R-05","in":"Flat 12 aaj 300 ml","expect":{"mode":"set","home":"flat-12","problem":"bad_quantity"},"reply":"Itna nahi likh sakta. Jaise boliye: dedh liter."}
+{"id":"P48","review":"R-05","in":"Flat 5 aaj 12 packet","expect":{"mode":"set","home":"flat-5","qty":{"value":12,"unit":"packet"},"liters":6,"needs":"confirm_large"},"reply":"Barah packet? Pakka?"}

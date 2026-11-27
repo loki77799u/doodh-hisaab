@@ -202,8 +202,9 @@ export function rangeEnd(mode, from, spec) {
   return from;
 }
 
-/** Liters for a quantity at a home. A number with no unit uses the home's unit (packets for Flat 5). */
+/** Liters for a quantity at a home. A number with no unit uses the home's unit (packets for Flat 5). ml → liters. */
 export function toLiters(qty, home) {
+  if (qty.unit === 'ml') return { unit: 'liter', liters: qty.value / 1000 };
   const unit = qty.unit ?? home.unit ?? 'liter';
   const liters = unit === 'packet' ? qty.value * (home.packetLiters ?? 0.5) : qty.value;
   return { unit, liters };
@@ -240,7 +241,7 @@ export function completeDraft(draft, homes, today) {
   const home = homes.find((h) => h.id === (draft.home ?? draft.options?.[0]));
   if (home && draft.qtyRaw && (draft.mode === 'set' || draft.mode === 'add')) {
     const { unit, liters } = toLiters(draft.qtyRaw, home);
-    draft.qty = { value: draft.qtyRaw.value, unit };
+    draft.qty = { value: unit === 'packet' ? draft.qtyRaw.value : liters, unit };
     draft.liters = liters * draft.sign;
   }
   if (draft.from === null && draft.dateSpec.offset !== null) {
@@ -382,10 +383,11 @@ export function parseAnswer(text, pending, { homes, today }) {
         return { kind: 'new_entry' };
       }
       // Repeating the same amount ("haan, das liter") confirms it; only a different amount replaces it (R-02).
+      // Compared in liters, so "6000 ml" is confirmed by "haan, chhah liter".
       const slots = extract(text, homes);
-      const asked = pending.draft.qtyRaw;
-      const same = slots.qty && asked && slots.qty.value === asked.value
-        && (!slots.qty.unit || !asked.unit || slots.qty.unit === asked.unit);
+      const home = homes.find((h) => h.id === pending.draft.home);
+      const same = Boolean(slots.qty && home && pending.draft.liters !== null
+        && Math.abs(toLiters(slots.qty, home).liters * pending.draft.sign - pending.draft.liters) < 1e-9);
       if (same && !no) return { kind: 'yes' };
       if (slots.qty && !same) return { kind: 'qty', qty: slots.qty };
       if (yes && !no) return { kind: 'yes' };

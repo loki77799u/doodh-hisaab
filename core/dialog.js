@@ -71,7 +71,7 @@ function ask(state, kind, draft) {
   state.dialog.pending = { kind, draft, options: draft.options ?? [], attempts: 0 };
   if (kind === 'which_home') return say.whichHomeQuestion(state.homes, draft.options);
   if (kind === 'which_kal') return say.whichKalQuestion(draft.dateSpec.magnitude);
-  if (kind === 'confirm_large') return say.confirmLargeQuestion(draft.liters);
+  if (kind === 'confirm_large') return say.confirmLargeQuestion(draft);
   if (kind === 'confirm_llm') return say.confirmLlmQuestion(homeById(state, draft.home), draft, draftToday(draft));
   throw new Error(`unknown question ${kind}`);
 }

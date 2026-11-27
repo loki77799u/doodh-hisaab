@@ -53,6 +53,9 @@ add('MOD', ['sava', 'sawa', 'swa', 'सवा'], { value: 0.25 });
 add('MOD', ['saadhe', 'sadhe', 'saade', 'sade', 'साढे'], { value: 0.5 });
 
 add('UNIT', ['liter', 'litre', 'liters', 'litres', 'ltr', 'lit', 'l', 'leter', 'लीटर', 'लिटर'], { value: 'liter' });
+// Milliliters (R-05): "500 ml" is half a liter, not 500 liters.
+add('UNIT', ['ml', 'mili', 'milli', 'millilitre', 'milliliter', 'mililiter', 'mililitre', 'milli liter', 'mili liter',
+  'milli litre', 'मिली', 'मिलीलीटर', 'मिलीलिटर', 'मिली लीटर', 'एमएल'], { value: 'ml' });
 add('UNIT', ['packet', 'packets', 'pkt', 'paket', 'pakit', 'packit', 'thaili', 'theli', 'thaila', 'पैकेट', 'पैकट', 'थैली'], { value: 'packet' });
 
 // ---- Dates and durations -------------------------------------------------------------------

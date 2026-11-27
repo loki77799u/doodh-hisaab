@@ -88,9 +88,12 @@ export function whichKalQuestion(magnitude) {
     : r('Aane wala kal ya beeta hua kal?', 'आने वाला कल या बीता हुआ कल?');
 }
 
-export function confirmLargeQuestion(liters) {
-  const w = quantityWords(liters);
-  return r(`${capitalize(w.roman)} liter? Pakka?`, `${w.deva} लीटर? पक्का?`);
+/** "Das liter? Pakka?" — in packets for a packet home: "Barah packet? Pakka?" (R-05). */
+export function confirmLargeQuestion(draft) {
+  const packets = draft.qty?.unit === 'packet';
+  const w = quantityWords(packets ? draft.qty.value : draft.liters);
+  const unit = packets ? UNIT_WORD.packet : UNIT_WORD.liter;
+  return r(`${capitalize(w.roman)} ${unit.roman}? Pakka?`, `${w.deva} ${unit.deva}? पक्का?`);
 }
 
 export function confirmLlmQuestion(home, draft, today) {

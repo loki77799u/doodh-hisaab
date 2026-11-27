@@ -51,7 +51,7 @@ function pendingView(state) {
   let question = null;
   if (p.kind === 'which_home') question = whichHomeQuestion(state.homes, p.options).roman;
   if (p.kind === 'which_kal') question = whichKalQuestion(p.draft.dateSpec?.magnitude).roman;
-  if (p.kind === 'confirm_large') question = confirmLargeQuestion(p.draft.liters).roman;
+  if (p.kind === 'confirm_large') question = confirmLargeQuestion(p.draft).roman;
   const answers = p.kind === 'which_home' ? p.options.map(optionLabel)
     : p.kind === 'which_kal' ? [{ say: 'Aane wala', label: 'Aane wala (future)' }, { say: 'Beeta hua', label: 'Beeta hua (past)' }]
       : [{ say: 'Haan', label: 'Haan' }, { say: 'Nahi', label: 'Nahi' }];
