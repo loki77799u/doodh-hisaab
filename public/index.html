@@ -22,6 +22,7 @@
       <label for="demoDate">Demo date</label>
       <input type="date" id="demoDate">
       <button type="button" class="link" id="realDate" title="Use today's date in India (IST)">Use today</button>
+      <button type="button" id="reset" class="reset" title="Clear every test entry and start again from the demo data">Reset demo</button>
     </div>
   </header>
 
@@ -31,6 +32,7 @@
     <li class="pill" id="stSarvam">Sarvam: …</li>
     <li class="pill" id="stOpenai">OpenAI: …</li>
     <li class="pill" id="stLlm">AI fallback: …</li>
+    <li class="pill" id="stLedger">Ledger: …</li>
   </ul>
 
   <div id="banners" class="banners" aria-live="assertive"></div>
@@ -58,7 +60,7 @@
         </div>
 
         <div class="question" id="question" hidden>
-          <p class="muted">Answer by voice, or tap:</p>
+          <p class="muted">Hold the button and answer, or tap:</p>
           <div class="answers" id="answers"></div>
         </div>
 
@@ -114,9 +116,7 @@
       </div>
 
       <div class="card tools">
-        <label class="check"><input type="checkbox" id="autoListen" checked> Listen for 5 s after a question</label>
         <div class="tool-row">
-          <button type="button" id="reset" class="secondary">Reset demo</button>
           <a href="/api/log" class="link" download>Download phrase log</a>
         </div>
       </div>

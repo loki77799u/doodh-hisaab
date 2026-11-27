@@ -83,7 +83,12 @@ kbd {
 .logo rect { fill: var(--accent); }
 .logo path { fill: var(--accent-ink); }
 .tagline { color: var(--muted); font-size: 0.9rem; }
-.demo-date { display: flex; gap: 8px; align-items: center; font-size: 0.88rem; }
+.demo-date { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 0.88rem; }
+.reset {
+  font: inherit; font-weight: 600; padding: 6px 14px; border-radius: 8px; cursor: pointer;
+  background: var(--surface); color: var(--ink); border: 1.5px solid var(--accent, currentColor);
+}
+.reset:hover { background: var(--surface-2); }
 .demo-date input { border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; background: var(--surface); }
 
 /* Status pills and banners */

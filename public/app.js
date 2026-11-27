@@ -5,7 +5,6 @@ import { speak, stopSpeaking, voiceStatus } from './speak.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_MS = 8000;
-const ANSWER_MS = 5000;
 
 const CHIPS = [
   { text: 'Aaj kaun band hai?', why: 'morning list' },
@@ -35,6 +34,7 @@ const BANNERS = {
   noAudio: { level: 'warn', hi: 'Awaaz nahi aayi.', en: 'No sound was heard. Is the right mic selected? Plugging in earphones can switch the mic.' },
   noBrowserStt: { level: 'warn', hi: 'Is browser mein voice-to-text nahi hai.', en: 'This browser has no built-in speech-to-text. Use Chrome or Edge, or type below.' },
   network: { level: 'warn', hi: 'Browser speech-to-text ko internet chahiye.', en: "The browser's speech-to-text needs internet. Type below to keep going." },
+  dailyLimit: { level: 'warn', hi: 'Aaj ka server voice quota khatam.', en: "Today's server speech-to-text budget is used up, so this browser's own speech-to-text is used now." },
   serverFailed: { level: 'warn', hi: 'Sarvam aur OpenAI dono fail.', en: 'Server speech-to-text failed. The next press uses the browser mic instead.' },
   slow: { level: 'warn', hi: 'Der ho rahi hai.', en: 'That is taking long. Say it again, or type it.' },
   noVoice: { level: 'warn', hi: 'hi-IN voice nahi mili.', en: 'No Hindi voice is installed in this browser, so replies are shown but not spoken.' },
@@ -51,7 +51,6 @@ const app = {
   session: null,
   capTimer: null,
   ringTimer: null,
-  answerTimer: null,
   clockOffset: 0,
   prevSheet: new Map(),
   bills: null,
@@ -120,6 +119,10 @@ function renderStatus() {
     ? (s.stt.sarvam === 'ready' ? 'Sarvam' : 'OpenAI')
     : app.mode === 'browser' ? 'Browser (hi-IN)' : 'not available';
   pill('stStt', `Speech-to-text: ${sttName}`, app.mode === 'none' ? 'bad' : 'ok');
+  const l = s.ledger;
+  if (l?.mode === 'own') pill('stLedger', 'Ledger: yours only', 'ok');
+  else if (l?.mode === 'room') pill('stLedger', `Ledger: shared room "${l.room}"`, 'ok');
+  else $('stLedger')?.remove();
 }
 
 async function checkMic() {
@@ -182,7 +185,6 @@ function stopRing() {
 
 async function press() {
   if (app.listening || app.busy) return;
-  cancelAnswerWindow();
   stopSpeaking();
   app.holding = true;
   const turn = ++app.turn;
@@ -213,7 +215,7 @@ async function press() {
     }
     if (!app.holding || app.listening || turn !== app.turn) return;
   }
-  startListening(false);
+  startListening();
 }
 
 function release() {
@@ -221,11 +223,13 @@ function release() {
   if (app.listening && app.session) app.session.stop();
 }
 
-function startListening(auto) {
+// Push-to-talk only: the mic is on only while the button is held. There is no automatic listening
+// after a question, so nothing is recorded that the milkman didn't mean to say.
+function startListening() {
   app.listening = true;
   app.began = false;
   setPtt('listening');
-  const limit = auto ? ANSWER_MS : MAX_MS;
+  const limit = MAX_MS;
   showTranscript('', true);
   clearTimeout(app.capTimer);
   // The start beep, the ring and the time limit wait until the mic is really recording, so speaking
@@ -241,15 +245,15 @@ function startListening(auto) {
   // Some browsers never report that browser recognition started capturing.
   if (app.mode !== 'server') app.capTimer = setTimeout(begin, 1500);
   const common = {
-    auto,
+    auto: false,
     onStart: begin,
     onInterim: (t) => showTranscript(t, true),
     onError: (code) => finishListening(() => micError(code)),
   };
   if (app.mode === 'server') {
-    app.session = serverSession({ ...common, onDone: (r) => finishListening(() => handleRecording(r, auto)) });
+    app.session = serverSession({ ...common, onDone: (r) => finishListening(() => handleRecording(r)) });
   } else {
-    app.session = browserSession({ ...common, onDone: (r) => finishListening(() => handleRecognition(r, auto)) });
+    app.session = browserSession({ ...common, onDone: (r) => finishListening(() => handleRecognition(r)) });
   }
 }
 
@@ -274,19 +278,17 @@ function tooShort() {
   showTranscript('Hold the button while you speak.', false);
 }
 
-function handleRecognition(r, auto) {
+function handleRecognition(r) {
   if (r.tooShort) return tooShort();
   if (r.noSpeech) {
-    if (auto) return; // silence in the answer window: the question stays on screen
     showBanner('noAudio');
   } else hideBanner('noAudio');
   send(r.text, 'voice', { alternatives: r.alternatives, confidence: r.confidence });
 }
 
-async function handleRecording(r, auto) {
+async function handleRecording(r) {
   if (r.tooShort) return tooShort();
   if (r.noAudio) {
-    if (auto) return; // silence in the answer window: the question and its buttons stay on screen (R-04)
     showBanner('noAudio');
     return send('', 'voice');
   }
@@ -309,23 +311,12 @@ async function handleRecording(r, auto) {
     return send(out.text, 'voice');
   }
   if (out.status === 502 || out.status === 503) {
-    showBanner('serverFailed');
+    showBanner(out.error === 'daily_limit' ? 'dailyLimit' : 'serverFailed');
     app.mode = SpeechRec ? 'browser' : 'none';
     renderStatus();
   }
   showReply({ roman: 'Phir se boliye.', deva: 'फिर से बोलिए।' }, out.message || 'Speech-to-text failed. Please say it again.');
   setPtt('idle');
-}
-
-// ---------- answer window ----------
-function openAnswerWindow() {
-  if (!$('autoListen').checked || app.mode === 'none' || app.holding) return;
-  app.answerTimer = setTimeout(() => {
-    if (!app.listening && app.view?.pending) startListening(true);
-  }, 300);
-}
-function cancelAnswerWindow() {
-  clearTimeout(app.answerTimer);
 }
 
 // ---------- sending ----------
@@ -334,13 +325,12 @@ async function send(text, source, extras = {}) {
   // and a newer turn (another send, or a press) takes over from an older one still speaking (R-08).
   if (app.busy) return;
   if (app.listening && source !== 'voice') {
-    // An answer button or chip tapped during the answer window wins over the mic.
+    // An answer button or chip tapped while the mic is on wins over the mic.
     app.session?.abort();
     finishListening(() => {});
   }
   app.busy = true;
   const turn = ++app.turn;
-  cancelAnswerWindow();
   stopSpeaking();
   setPtt('thinking');
   showTranscript(text || '(silence)', false);
@@ -362,7 +352,6 @@ async function send(text, source, extras = {}) {
   await speak(r.reply);
   if (turn !== app.turn) return;
   setPtt('idle');
-  if (r.state.pending && source === 'voice') openAnswerWindow();
 }
 
 function gloss(r) {
@@ -622,6 +611,9 @@ async function init() {
   renderChips();
   wire();
   try {
+    // A room link (/?room=name) puts several phones on one ledger, e.g. the milkman's and yours.
+    const room = new URLSearchParams(location.search).get('room');
+    if (room !== null) await api('/api/room', { room }, { allowError: true });
     app.status = await api('/api/status');
     chooseMode();
     renderStatus();
