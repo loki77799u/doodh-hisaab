@@ -9,3 +9,6 @@
 {"id":"D09","steps":[{"say":"Flat 12, aaj do liter"},{"wait":31},{"say":"galat","reply":"Pichhli entry hata di. Family ko bata diya.","outbox":"correction"}]}
 {"id":"D10","steps":[{"say":"Gupta ji aaj band","reply":"Kaunse Gupta ji: B-wing ya 7 number?"},{"say":"Flat 12 aaj do liter","reply":"Flat 12, aaj do liter. Likh liya.","pending":1}]}
 {"id":"D11","review":"R-01","steps":[{"say":"Flat 21 das liter","reply":"Das liter? Pakka?"},{"say":"Flat 12 aaj do liter","reply":"Flat 12, aaj do liter. Likh liya.","saved":{"home":"flat-12","mode":"set","liters":2},"pending":1}]}
+{"id":"D12","review":"R-02","steps":[{"say":"Flat 21 das liter","reply":"Das liter? Pakka?"},{"say":"haan, das liter","reply":"Flat 21, aaj das liter. Likh liya.","saved":{"home":"flat-21","mode":"set","liters":10}}]}
+{"id":"D13","review":"R-02","steps":[{"say":"Flat 21 das liter","reply":"Das liter? Pakka?"},{"say":"das liter","reply":"Flat 21, aaj das liter. Likh liya.","saved":{"home":"flat-21","mode":"set","liters":10}}]}
+{"id":"D14","review":"R-02","steps":[{"say":"Flat 21 das liter","reply":"Das liter? Pakka?"},{"say":"haan, chhah liter","reply":"Chhah liter? Pakka?"},{"say":"haan","reply":"Flat 21, aaj chhah liter. Likh liya.","saved":{"home":"flat-21","mode":"set","liters":6}}]}

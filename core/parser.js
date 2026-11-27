@@ -378,8 +378,13 @@ export function parseAnswer(text, pending, { homes, today }) {
       if (full.intent === 'entry' && full.home && full.mode && full.home !== pending.draft.home) {
         return { kind: 'new_entry' };
       }
+      // Repeating the same amount ("haan, das liter") confirms it; only a different amount replaces it (R-02).
       const slots = extract(text, homes);
-      if (slots.qty) return { kind: 'qty', qty: slots.qty };
+      const asked = pending.draft.qtyRaw;
+      const same = slots.qty && asked && slots.qty.value === asked.value
+        && (!slots.qty.unit || !asked.unit || slots.qty.unit === asked.unit);
+      if (same && !no) return { kind: 'yes' };
+      if (slots.qty && !same) return { kind: 'qty', qty: slots.qty };
       if (yes && !no) return { kind: 'yes' };
       if (no) return { kind: 'no' };
       return { kind: 'unclear' };
