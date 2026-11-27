@@ -28,8 +28,10 @@ function familyText(home, event, state) {
   } else if (event.mode === 'resume') {
     body = `${d(event.from)} se doodh phir se chalu: roz ${qty(quantityFor(state, home.id, event.from))}.`;
   } else if (event.mode === 'add') {
-    const total = qty(quantityFor(state, home.id, event.from));
-    body = event.liters > 0 ? `${d(event.from)}: ${qty(event.liters)} extra (kul ${total}).` : `${d(event.from)}: ${total}.`;
+    const liters = quantityFor(state, home.id, event.from);
+    const total = qty(liters);
+    body = event.liters > 0 ? `${d(event.from)}: ${qty(event.liters)} extra (kul ${total}).`
+      : liters <= 0 ? `${d(event.from)}: doodh band.` : `${d(event.from)}: ${total}.`;
   } else {
     body = event.to === null ? `${d(event.from)} se roz ${qty(event.liters)}.` : `${d(event.from)}: ${qty(event.liters)}.`;
   }

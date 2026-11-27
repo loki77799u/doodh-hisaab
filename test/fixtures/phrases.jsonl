@@ -47,3 +47,5 @@
 {"id":"P46","review":"R-05","in":"फ्लैट 12 आज 250 मिली एक्स्ट्रा","expect":{"mode":"add","home":"flat-12","liters":0.25,"needs":null}}
 {"id":"P47","review":"R-05","in":"Flat 12 aaj 300 ml","expect":{"mode":"set","home":"flat-12","problem":"bad_quantity"},"reply":"Itna nahi likh sakta. Jaise boliye: dedh liter."}
 {"id":"P48","review":"R-05","in":"Flat 5 aaj 12 packet","expect":{"mode":"set","home":"flat-5","qty":{"value":12,"unit":"packet"},"liters":6,"needs":"confirm_large"},"reply":"Barah packet? Pakka?"}
+{"id":"P49","review":"R-09","in":"Verma ji aaj do liter kam","expect":{"mode":"add","home":"flat-3","liters":-2},"reply":"Flat 3, aaj band. Likh liya.","note":"kam beyond the day's quantity is a day off, never '0 liter'"}
+{"id":"P50","review":"R-09","in":"Verma ji aaj aadha liter kam","expect":{"mode":"add","home":"flat-3","liters":-0.5},"reply":"Flat 3, aaj aadha liter. Likh liya."}

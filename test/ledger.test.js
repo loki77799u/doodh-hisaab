@@ -101,3 +101,10 @@ test('spoken quantities use Hindi words up to 30, digits above', async () => {
   assert.equal(quantityWords(52.5).roman, 'saadhe 52');
   assert.equal(quantityWords(1.75).roman, 'paune do');
 });
+
+test('R-09 "kam" down to nothing: no milk that day, and the family is told "band"', () => {
+  const state = freshState();
+  say(state, 'Verma ji aaj do liter kam');
+  assert.equal(quantityFor(state, 'flat-3', TODAY), 0);
+  assert.match(state.outbox.at(-1).text, /28 Nov: doodh band\./);
+});

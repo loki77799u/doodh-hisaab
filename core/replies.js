@@ -35,6 +35,8 @@ export function entryReply(event, home, today, { qty, finalLiters }) {
     const whenPart = diffDays(today, event.from) === 0 ? r('', '') : when;
     return done(whenPart, amount(qty.value, unit), r('extra.', 'एक्स्ट्रा।'), LIKH_LIYA);
   }
+  // "kam" that takes the day to nothing is a day off, not "0 liter" (R-09).
+  if (event.mode === 'add' && finalLiters <= 0) return done(when, r('band.', 'बंद।'), LIKH_LIYA);
   // set, or "kam" (negative add): say the amount the family will actually get.
   const value = event.mode === 'add' ? finalLiters / perUnit : qty.value;
   if (event.to === null) return done(when, r('se roz', 'से रोज़'), dot(amount(value, unit)));
