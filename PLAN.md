@@ -498,7 +498,7 @@ Test clock: **demo date 2026-11-28 (Saturday)**, with the seed state from §7. T
   │                          first)                                                                    │
   │◀────────────────────────────────────── reply was a statement ─────────────────────────────────────┤
   │                                                                                     reply was a question
-  │◀── answered, or 2 misses → pending ── ANSWER_WINDOW: auto-listen 5 s after TTS ends ◀──────────────┘
+  │◀── answered, or 2 misses → pending ── next press-to-talk (no auto-listen)     ◀──────────────┘
                                           (plus on-screen option buttons, or a normal press)
 ```
 
@@ -522,7 +522,7 @@ READY ─ confident entry ─▶ SAVE ─▶ UNDO_WINDOW (30 s, WhatsApp queued)
 - **Hold the big button** (`pointerdown` starts, and `pointerup`, `pointercancel` or `pointerleave` stops; `touch-action: none` and no context menu on long press). Or **hold Space**: key repeat is ignored, and Space is ignored while the text box has focus.
 - **Beeps:** Web Audio, 880 Hz for 80 ms at the start and 440 Hz at the stop. Pressing cancels any read-back that is playing (barge-in).
 - **8-second cap** with a visible countdown ring. After release, a "Samajh raha hoon…" spinner. If there's no answer in 10 seconds: "Der ho rahi hai. Phir boliye ya likhiye."
-- **Answer window:** auto-listen for 5 seconds, starting 300 ms after the question finishes speaking (`onend`), with echo cancellation on. Option buttons appear too. This is behind a flag: if read-back echo triggers it during testing on 28 Nov, it switches to press-to-answer.
+- **Answering a question:** press-to-talk only (decided 27 Nov). He holds the button and answers, or taps an option button. The planned 5-second auto-listen was removed so nothing is ever recorded that he didn't mean to say, and the read-back can't answer itself.
 - **No-audio check** (server mode): an AnalyserNode measures the level. If it never rises above a threshold during the press, show NO_AUDIO_HEARD with "Sahi mic chuna hai? Earphones lagane se mic badal sakta hai." This is the exact failure from the masterclass demo. In browser mode, Web Speech's `no-speech` error maps to the same banner.
 
 ### 6.4 STT fallback chain and "key not set"
@@ -640,7 +640,7 @@ The homes are listed in route order. Names are generic, phone numbers are fake (
 ## 8. Scope
 
 **In scope (must work by CP3):**
-- Push-to-talk (button + Space), beeps, a visible 8-second cap, auto-listen after questions (behind a flag)
+- Push-to-talk only (button + Space), beeps once the mic is really on, a visible 8-second cap
 - Browser Web Speech (hi-IN) path with zero keys, plus the server STT chain Sarvam → OpenAI, showing "key not set"
 - The deterministic parser (§5): Roman and Devanagari, number words, set/add/skip/resume and "kam", the kal rule, fuzzy matching with the confidence gap, the twin rule, n-best, the guards
 - Clarification questions (which home, which kal, over 5 L, bill confirmation); two misses go to the pending list
@@ -798,7 +798,13 @@ Found while fixing, not in the review (open): "Gupta ji B-102 aaj band" still as
 ## 11. Deck and demo video
 
 ### 11.1 Deck (PDF, ≤ 30 pages, ≤ 10 MB, text only is read)
-Every key point is written as text; images are decoration only. Planned at about 14 pages:
+**Format (decided 27 Nov):** a concise, text-only PDF. Substance over visual flash.
+- Plain headings and short bullets on every page. No screenshots carrying meaning, no charts that need explaining. Any image is decoration, and its point is also written as text.
+- About 15 pages, well under 30. Each page answers one question a judge would ask.
+- **The narrative is built on the field insights:** the milkman's own words, what he did unaided on the live link, where he got stuck and what we changed. Pages 2, 3 and 8 come from the 28–29 Nov interview and test, not from desk research. Anything not confirmed by him is labelled a guess.
+- Exported from a plain document (Markdown or Docs) to PDF, so the text is selectable and machine-readable.
+
+Planned pages:
 1. **Title:** a milk ledger the doodhwala runs by voice
 2. **The insight**, in the milkman's own words (from 28 Nov)
 3. **Problem:** changes arrive at the door, memory or a paper card, disputes at month end
@@ -817,7 +823,13 @@ Every key point is written as text; images are decoration only. Planned at about
 11. **Defensibility:** the domain grammar and error recovery, and the two-sided trust loop with families
 12. **Go-to-market:** the first 10 milkmen (starting from the one we met and his network), the WhatsApp footer loop, a pricing hypothesis
 13. **Pilot and metrics** (Round 1): disputes down ≥ 50%, galat replies < 5%, billing < 15 minutes, 7 of 10 still using it daily at week 8
-14. **Round 3 roadmap:** neckband button, offline queue, real WhatsApp, voice setup, regional languages. Built by voice with Wispr Flow. Links.
+14. **Think Big: one voice ledger engine, every doorstep route.** Milk is the first vertical, not the only one. Any daily or recurring doorstep delivery has the same shape: a route of homes, a usual quantity, changes said at the door, and a month-end bill. The same engine covers:
+    - **Water cans** (20 L jars): "B-204 do can extra", "Flat 9 is hafte band". Unit: can; a deposit per jar.
+    - **Newspapers:** "Flat 12 kal se Hindustan Times bhi", "Gupta ji 10 din bahar hain". Unit: copy; titles per home; monthly bill minus the days off.
+    - **Tiffin / dabba:** "Mehta ji aaj lunch nahi, sirf dinner". Unit: meal; lunch or dinner slots; per-meal price.
+    - **What carries over unchanged:** home matching with the confidence gap, the "kal" rule, skip / resume / extra / kam, read-back, undo, the family WhatsApp loop, the day-by-day bill. **What changes per vertical:** the unit words, the price rule and a few product names in the lexicon. That is a data file, not new code.
+    - Market sizes for these verticals are hypotheses until sourced; say so on the page.
+15. **Round 3 roadmap:** neckband button, offline queue, real WhatsApp, voice setup, regional languages, the first non-milk vertical. Built by voice with Wispr Flow. Links: the live link, the repo, the video.
 
 Don't cite "Vobiz", and remember the transcript renders Sarvam as "server".
 
@@ -850,7 +862,7 @@ Don't cite "Vobiz", and remember the transcript renders Sarvam as "server".
 | 2 | UTC vs IST dates (5 am IST is the previous day in UTC) | Entries land on the wrong day | All dates through `Asia/Kolkata`. Test T01. |
 | 3 | Compose pitfalls: `env_file`, binding to 127.0.0.1, port 3000 busy, CPU architecture | "Doesn't start", which fails the round | `${VAR:-}`, `0.0.0.0`, no native modules, fresh-clone and friend tests. README covers a busy port. |
 | 4 | Judge opens 0.0.0.0 or a LAN IP | Mic blocked | INSECURE_PAGE banner and README: "open http://localhost:3000". |
-| 5 | Read-back echo triggers the auto-listen | The app answers itself | Echo cancellation, 300 ms delay, flag to fall back to press-to-answer. |
+| 5 | Read-back echo triggers the auto-listen | The app answers itself | Removed: there is no auto-listen; answers are push-to-talk or a tap. |
 | 6 | No hi-IN voice on the judge's machine | Silent read-back | Fall back to en-IN, then to text with a note. |
 | 7 | Sarvam or OpenAI API changes | Server STT breaks | Check docs on 28 Nov, small adapters, model names in env, 6 s timeouts, browser fallback. |
 | 8 | A key in git history | Leak when the repo goes public | `.gitignore` first, pre-commit hook, gitleaks over the full history, private until scanned. |
@@ -874,13 +886,13 @@ Don't cite "Vobiz", and remember the transcript renders Sarvam as "server".
 5. **Milkman:** available for the interview and the hands-on test, and the owner will get his consent for a quote and a clip.
 
 **Can wait until 28 Nov:**
-6. **Live link:** yes or no? Which host (Render, Railway or Fly), and do you have an account? Zero keys on it (recommended), or a capped key?
+6. **Live link:** yes (27 Nov), for the owner's phone, the milkman and the judges. `render.yaml` is ready (Render free plan, per-visitor ledgers, pinned date, daily cap). Still open: the owner's Render account and whether a fresh, capped Sarvam key goes on it.
 7. ~~**Secret scanner:**~~ Answered 27 Nov: gitleaks through its official Docker image (`scripts/gitleaks.sh`, plus CI).
 8. **Bare "kal"** ("Flat 12 kal dedh liter"): keep the Round 1 rule of asking, or default to tomorrow? We should ask the milkman.
-9. **Demo date** pinned to 28 Nov 2026 by default: OK?
+9. ~~**Demo date**~~ Answered 27 Nov: pinned to 28 Nov 2026 locally and on the live link; "Reset demo" is in the header.
 10. **Deck source, video script and milkman notes:** keep them outside the repo, e.g. in `../Round2_Deliverables/`? That needs your OK because it's outside this folder.
 11. **`REVIEW.md` in the public repo** (it shows the cross-model QA) or kept local?
-12. **Auto-listen for 5 seconds after a question:** keep it (more screen-free) or press-to-answer only?
+12. ~~**Auto-listen**~~ Answered 27 Nov: removed. Push-to-talk only, so the operator has full control.
 
 ---
 
