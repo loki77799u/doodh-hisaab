@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+node_modules/
+data/
+coverage/
+*.log
+.DS_Store
+recordings/
+*.webm
+*.wav
+*.mp3
+*.mp4
+*.m4a
