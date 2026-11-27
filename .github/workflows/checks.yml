@@ -1,0 +1,30 @@
+# On every push and pull request: the tests, and a gitleaks scan of the full git history.
+name: checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+  gitleaks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks (full history, redacted)
+        run: >
+          docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.24.0
+          git /repo --config /repo/.gitleaks.toml --redact --no-banner --log-opts="--all"
+      - name: project secret check
+        run: scripts/check-secrets.sh --all

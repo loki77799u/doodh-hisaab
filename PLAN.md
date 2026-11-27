@@ -5,7 +5,7 @@
 **Status (27 Nov, evening):** CP0–CP3 done ahead of schedule.
 - The private repo is up.
 - `docker compose up` from a fresh GitHub clone with no `.env` is healthy on :3000.
-- 94 tests pass (after the review #1 fixes; see §10.4).
+- 101 tests pass (after the review #1 fixes in §10.4 and the live-link mode).
 - The zero-key flow works with chips and typed text.
 - The full-history secret scan is clean.
 
@@ -767,7 +767,7 @@ Note down: where he hesitates, words that were misheard, time per task, and his 
 - On any live link with a key: a hard billing cap at the provider, plus a per-IP limit on `/api/stt` (30 calls per 10 minutes).
 
 ### 10.3 Going public (29 Nov, after the freeze)
-1. Run `gitleaks detect --log-opts="--all"` over the full history (needs Q7), and grep `git log -p --all` for key patterns.
+1. Run `scripts/gitleaks.sh` (gitleaks v8.24.0 over the full history and the tracked working tree, via Docker if gitleaks isn't installed; `.gitleaks.toml` adds rules for the OpenAI project-key and Sarvam formats, which the default rules miss). The same scan runs in GitHub Actions on every push (`.github/workflows/checks.yml`). Then grep `git log -p --all` for key patterns.
 2. Confirm `git log --all -- .env` is empty, and that nothing large or private was ever committed.
 3. Grep `public/` for key patterns. Check DevTools Network on the running app.
 4. **Ask the owner**, then run `gh repo edit --visibility public`. Turn on secret scanning and push protection, which are free for public repos.
@@ -875,7 +875,7 @@ Don't cite "Vobiz", and remember the transcript renders Sarvam as "server".
 
 **Can wait until 28 Nov:**
 6. **Live link:** yes or no? Which host (Render, Railway or Fly), and do you have an account? Zero keys on it (recommended), or a capped key?
-7. **Secret scanner:** may I pull the gitleaks Docker image, or `brew install gitleaks`? Both are outside this folder.
+7. ~~**Secret scanner:**~~ Answered 27 Nov: gitleaks through its official Docker image (`scripts/gitleaks.sh`, plus CI).
 8. **Bare "kal"** ("Flat 12 kal dedh liter"): keep the Round 1 rule of asking, or default to tomorrow? We should ask the milkman.
 9. **Demo date** pinned to 28 Nov 2026 by default: OK?
 10. **Deck source, video script and milkman notes:** keep them outside the repo, e.g. in `../Round2_Deliverables/`? That needs your OK because it's outside this folder.

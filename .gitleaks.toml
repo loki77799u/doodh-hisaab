@@ -1,0 +1,18 @@
+# gitleaks config: the default rules plus the two key formats this project uses, which the default
+# rules miss or only catch by entropy (checked against real keys on 27 Nov, output redacted).
+title = "Doodh Hisaab"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "openai-project-key"
+description = "OpenAI API key (sk-proj-, sk-svcacct-, sk-admin- and plain sk- formats)"
+regex = '''\bsk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}'''
+keywords = ["sk-"]
+
+[[rules]]
+id = "sarvam-api-key"
+description = "Sarvam AI API subscription key"
+regex = '''\bsk_[a-z0-9]{6,}_[A-Za-z0-9]{16,}'''
+keywords = ["sk_"]

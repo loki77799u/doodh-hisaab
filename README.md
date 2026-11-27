@@ -79,13 +79,23 @@ npm install
 npm test
 ```
 
-94 tests cover:
+101 tests cover:
 - 53 phrases (Roman, Devanagari, English) with the expected parse and spoken reply, including regressions from review #1
 - 16 multi-step dialogs
 - bill totals, and the ≤ 8-word read-back rule
 - an API test that boots the server with no keys and runs the whole flow over HTTP
+- the live-link mode: a separate ledger per visitor, room links, and the daily voice cap
 
 The phrases are listed in [PLAN.md](PLAN.md) §5.11.
+
+### Secret scanning
+
+```bash
+scripts/gitleaks.sh          # gitleaks over the full git history and the tracked files (uses Docker if gitleaks isn't installed)
+scripts/check-secrets.sh --all
+```
+
+A pre-commit hook runs `scripts/check-secrets.sh --staged`, and GitHub Actions runs the tests and gitleaks on every push.
 
 ## What's simulated or left out
 
