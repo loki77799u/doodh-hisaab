@@ -40,13 +40,16 @@ export function extract(text, homes, { answer = false } = {}) {
     if (t.type === 'FLATWORD') {
       let j = k + 1;
       let wing = null;
-      if (isType(j, 'LETTER') && isType(j + 1, 'DIGITS')) wing = tags[j++].value;
+      if (isType(j, 'LETTER') && isType(j + 1, 'DIGITS') && !isType(j + 2, 'UNIT', 'ADD', 'SUB', 'FRAC', 'DIN')) {
+        wing = tags[j++].value;
+      }
       if (isType(j, ...NUMERIC)) {
         addNumber(wing, numVal(tags[j]));
         for (let i = k; i <= j; i++) used[i] = true;
         k = j;
       }
-    } else if (t.type === 'LETTER' && isType(k + 1, 'DIGITS') && !isType(k + 2, 'UNIT')) {
+    } else if (t.type === 'LETTER' && isType(k + 1, 'DIGITS') && !isType(k + 2, 'UNIT', 'ADD', 'SUB', 'FRAC', 'DIN')) {
+      // "b 204" is a home; "a 2 extra" is the English article before a quantity (R-10).
       addNumber(t.value, tags[k + 1].value);
       used[k] = used[k + 1] = true;
       k += 1;

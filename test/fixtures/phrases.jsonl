@@ -49,3 +49,6 @@
 {"id":"P48","review":"R-05","in":"Flat 5 aaj 12 packet","expect":{"mode":"set","home":"flat-5","qty":{"value":12,"unit":"packet"},"liters":6,"needs":"confirm_large"},"reply":"Barah packet? Pakka?"}
 {"id":"P49","review":"R-09","in":"Verma ji aaj do liter kam","expect":{"mode":"add","home":"flat-3","liters":-2},"reply":"Flat 3, aaj band. Likh liya.","note":"kam beyond the day's quantity is a day off, never '0 liter'"}
 {"id":"P50","review":"R-09","in":"Verma ji aaj aadha liter kam","expect":{"mode":"add","home":"flat-3","liters":-0.5},"reply":"Flat 3, aaj aadha liter. Likh liya."}
+{"id":"P51","review":"R-10","in":"Sharma ji a 2 extra","expect":{"mode":"add","home":"flat-12","liters":2,"needs":null},"reply":"Flat 12, do liter extra. Likh liya.","note":"'a' before a quantity is the English article, not wing A"}
+{"id":"P52","review":"R-10","in":"Sharma ji a 2 liter","expect":{"mode":"set","home":"flat-12","liters":2}}
+{"id":"P53","review":"R-10","in":"b 204 ek liter extra","expect":{"mode":"add","home":"b-204","liters":1},"note":"a wing letter + number is still a home"}
