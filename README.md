@@ -74,6 +74,8 @@ Never commit `.env`; it is in `.gitignore`. If you host this publicly with a key
 
 ## Live link (HTTPS, for phones)
 
+**https://doodh-hisaab.onrender.com** — same build as this repo. Open it on a phone, allow the mic, hold the button and speak. The first visit after a quiet spell can take up to a minute while the free instance wakes up.
+
 Phone browsers only allow the mic on HTTPS, so the field test uses a hosted copy. [`render.yaml`](render.yaml) is a Render Blueprint for it: Render → **New → Blueprint** → this repo. The live copy runs with:
 
 - `PER_VISITOR=1`: every visitor gets their own demo ledger, so judges never see or reset each other's entries. Open `/?room=some-name` on two phones to share one ledger (e.g. the milkman's and yours, including the phrase log).
