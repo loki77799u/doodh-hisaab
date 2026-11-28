@@ -14,7 +14,7 @@
     <div class="brand">
       <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14"/><path d="M24 14h16v6l4 8v20a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4V28l4-8z"/></svg>
       <div>
-        <h1>Doodh Hisaab</h1>
+        <h1 data-hi="दूध हिसाब">Doodh Hisaab</h1>
         <p class="tagline">Voice milk ledger for doodhwalas. Speak a change at the door; it is saved, read back and sent to the family.</p>
       </div>
     </div>
@@ -23,6 +23,7 @@
       <input type="date" id="demoDate">
       <button type="button" class="link" id="realDate" title="Use today's date in India (IST)">Use today</button>
       <button type="button" id="reset" class="reset" title="Clear every test entry and start again from the demo data">Reset demo</button>
+      <button type="button" id="tourBtn" class="link">How it works (tour)</button>
     </div>
   </header>
 
@@ -43,12 +44,12 @@
         <button type="button" id="ptt" class="ptt" aria-describedby="pttHint">
           <span class="ring" id="ring" aria-hidden="true"></span>
           <svg class="mic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3" fill="none" stroke-width="2" stroke-linecap="round"/></svg>
-          <span class="ptt-label" id="pttLabel">Hold to speak</span>
+          <span class="ptt-label" id="pttLabel">Tap or hold to speak</span>
         </button>
-        <p class="hint" id="pttHint">Hold the button or the <kbd>Space</kbd> bar, speak in Hindi or Hinglish, then let go. Up to 8 seconds.</p>
+        <p class="hint" id="pttHint" data-hi="एक बार दबाइए, बोलिए, फिर दबाइए। या दबाए रखकर बोलिए।">Tap to start and tap again to stop, or hold the button (or <kbd>Space</kbd>) while you speak. Hindi or Hinglish, up to 8 seconds.</p>
 
         <div class="heard">
-          <span class="muted">Heard</span>
+          <span class="muted" data-hi="सुना">Heard</span>
           <p id="transcript" class="transcript">—</p>
         </div>
 
@@ -60,9 +61,12 @@
         </div>
 
         <div class="question" id="question" hidden>
-          <p class="muted">Hold the button and answer, or tap:</p>
+          <p class="question-text" id="questionText" lang="hi"></p>
+          <p class="muted" data-hi="बटन दबाकर जवाब दीजिए, या चुनिए:">Press the button and answer, or tap:</p>
           <div class="answers" id="answers"></div>
         </div>
+
+        <button type="button" id="galatBtn" class="galat simple-only" lang="hi">गलत — पिछली एंट्री हटाओ</button>
 
         <form id="typeForm" class="type-form" autocomplete="off">
           <label for="typeBox" class="sr-only">Type instead of speaking</label>
@@ -118,6 +122,7 @@
       <div class="card tools">
         <div class="tool-row">
           <a href="/api/log" class="link" download>Download phrase log</a>
+          <a href="/?view=doodhwala" class="link" id="simpleLink" title="The simple Hindi screen for the milkman: only the button, what was heard and the reply">Open the milkman's simple view</a>
         </div>
       </div>
     </section>
@@ -126,6 +131,21 @@
   <footer class="foot">
     <p>Works with no API keys: the built-in Hinglish parser does the understanding. The screen is for demos; the milkman uses voice only.</p>
   </footer>
+
+  <div class="tour" id="tour" hidden role="dialog" aria-modal="false" aria-labelledby="tourTitle">
+    <div class="tour-card">
+      <p class="tour-step muted small" id="tourStep"></p>
+      <h2 id="tourTitle"></h2>
+      <p id="tourText"></p>
+      <div class="tour-actions">
+        <button type="button" class="link" id="tourSkip">Skip tour</button>
+        <span class="tour-nav">
+          <button type="button" class="secondary" id="tourBack">Back</button>
+          <button type="button" id="tourNext">Next</button>
+        </span>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="app.js"></script>
 </body>

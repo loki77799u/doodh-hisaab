@@ -28,17 +28,30 @@ const CHIPS = [
 ];
 
 const BANNERS = {
-  insecure: { level: 'bad', hi: 'Mic sirf localhost ya HTTPS par chalta hai.', en: 'The mic only works on a secure page. Open http://localhost:3000 (not 0.0.0.0 or an IP address), or an HTTPS link. The text box and chips still work.' },
-  denied: { level: 'bad', hi: 'Mic ki permission band hai.', en: 'Microphone permission is blocked. Click the lock icon in the address bar → Microphone → Allow, then reload. You can type below meanwhile.' },
-  noMic: { level: 'bad', hi: 'Koi mic nahi mila.', en: 'No microphone found. Check your mic or earphones, then try again.' },
-  noAudio: { level: 'warn', hi: 'Awaaz nahi aayi.', en: 'No sound was heard. Is the right mic selected? Plugging in earphones can switch the mic.' },
-  noBrowserStt: { level: 'warn', hi: 'Is browser mein voice-to-text nahi hai.', en: 'This browser has no built-in speech-to-text. Use Chrome or Edge, or type below.' },
-  network: { level: 'warn', hi: 'Browser speech-to-text ko internet chahiye.', en: "The browser's speech-to-text needs internet. Type below to keep going." },
-  dailyLimit: { level: 'warn', hi: 'Aaj ka server voice quota khatam.', en: "Today's server speech-to-text budget is used up, so this browser's own speech-to-text is used now." },
-  serverFailed: { level: 'warn', hi: 'Sarvam aur OpenAI dono fail.', en: 'Server speech-to-text failed. The next press uses the browser mic instead.' },
-  slow: { level: 'warn', hi: 'Der ho rahi hai.', en: 'That is taking long. Say it again, or type it.' },
-  noVoice: { level: 'warn', hi: 'hi-IN voice nahi mili.', en: 'No Hindi voice is installed in this browser, so replies are shown but not spoken.' },
+  insecure: { level: 'bad', deva: 'माइक सिर्फ़ सुरक्षित (HTTPS) लिंक पर चलता है।', hi: 'Mic sirf localhost ya HTTPS par chalta hai.', en: 'The mic only works on a secure page. Open http://localhost:3000 (not 0.0.0.0 or an IP address), or an HTTPS link. The text box and chips still work.' },
+  denied: { level: 'bad', deva: 'माइक की इजाज़त बंद है। ब्राउज़र में माइक चालू कीजिए।', hi: 'Mic ki permission band hai.', en: 'Microphone permission is blocked. Click the lock icon in the address bar → Microphone → Allow, then reload. You can type below meanwhile.' },
+  noMic: { level: 'bad', deva: 'कोई माइक नहीं मिला।', hi: 'Koi mic nahi mila.', en: 'No microphone found. Check your mic or earphones, then try again.' },
+  noAudio: { level: 'warn', deva: 'आवाज़ नहीं आई। माइक पास रखकर फिर बोलिए।', hi: 'Awaaz nahi aayi.', en: 'No sound was heard. Is the right mic selected? Plugging in earphones can switch the mic.' },
+  noBrowserStt: { level: 'warn', deva: 'इस ब्राउज़र में आवाज़ से लिखना नहीं है। Chrome खोलिए।', hi: 'Is browser mein voice-to-text nahi hai.', en: 'This browser has no built-in speech-to-text. Use Chrome or Edge, or type below.' },
+  network: { level: 'warn', deva: 'इंटरनेट नहीं है।', hi: 'Browser speech-to-text ko internet chahiye.', en: "The browser's speech-to-text needs internet. Type below to keep going." },
+  dailyLimit: { level: 'warn', deva: 'आज का कोटा खत्म। फिर भी बोलिए, फ़ोन ख़ुद सुनेगा।', hi: 'Aaj ka server voice quota khatam.', en: "Today's server speech-to-text budget is used up, so this browser's own speech-to-text is used now." },
+  serverFailed: { level: 'warn', deva: 'आवाज़ सर्वर नहीं चला। फिर से बोलिए।', hi: 'Sarvam aur OpenAI dono fail.', en: 'Server speech-to-text failed. The next press uses the browser mic instead.' },
+  slow: { level: 'warn', deva: 'देर हो रही है। फिर से बोलिए।', hi: 'Der ho rahi hai.', en: 'That is taking long. Say it again, or type it.' },
+  noVoice: { level: 'warn', deva: 'फ़ोन में हिंदी आवाज़ नहीं है। जवाब स्क्रीन पर पढ़िए।', hi: 'hi-IN voice nahi mili.', en: 'No Hindi voice is installed in this browser, so replies are shown but not spoken.' },
 };
+
+// The milkman's simple view: /?view=doodhwala (add &room=name to share a ledger with your full view).
+// Hindi only: the button, what was heard, the reply and the answer buttons. Nothing else.
+const SIMPLE = new URLSearchParams(location.search).get('view') === 'doodhwala';
+if (SIMPLE) {
+  document.documentElement.classList.add('simple');
+  document.documentElement.lang = 'hi';
+  document.title = 'दूध हिसाब';
+  for (const node of document.querySelectorAll('[data-hi]')) node.textContent = node.dataset.hi;
+}
+
+// A press shorter than this is a tap: listening carries on until the next tap. Longer is hold-to-talk.
+const TAP_MS = 350;
 
 const app = {
   status: null,
@@ -46,6 +59,9 @@ const app = {
   mode: 'browser', // "browser" | "server" | "none"
   holding: false,
   listening: false,
+  tapMode: false, // started with a tap: the next tap stops it
+  ignoreUp: false, // the tap that stopped tap mode: its release does nothing
+  pressedAt: 0,
   busy: false, // a request (alert, speech-to-text or utterance) is in flight: ignore new ones (R-08)
   turn: 0, // bumped by every send and press, so an older reply never overwrites a newer one
   session: null,
@@ -94,7 +110,7 @@ function showBanner(key) {
   if (shown.has(key)) return;
   const b = BANNERS[key];
   const node = el('div', { class: `banner ${b.level === 'bad' ? 'bad' : ''}`, role: 'alert' },
-    el('div', {}, el('p', { class: 'hi', lang: 'hi', text: b.hi }), el('p', { text: b.en })),
+    el('div', {}, el('p', { class: 'hi', lang: 'hi', text: SIMPLE ? (b.deva ?? b.hi) : b.hi }), el('p', { text: b.en })),
     el('button', { type: 'button', 'aria-label': 'Dismiss', text: '×', onclick: () => hideBanner(key) }));
   shown.set(key, node);
   $('banners').append(node);
@@ -120,6 +136,7 @@ function renderStatus() {
     : app.mode === 'browser' ? 'Browser (hi-IN)' : 'not available';
   pill('stStt', `Speech-to-text: ${sttName}`, app.mode === 'none' ? 'bad' : 'ok');
   const l = s.ledger;
+  $('simpleLink').href = `/?view=doodhwala${l?.room ? `&room=${encodeURIComponent(l.room)}` : ''}`;
   if (l?.mode === 'own') pill('stLedger', 'Ledger: yours only', 'ok');
   else if (l?.mode === 'room') pill('stLedger', `Ledger: shared room "${l.room}"`, 'ok');
   else $('stLedger')?.remove();
@@ -161,10 +178,12 @@ function setPtt(state) {
   const btn = $('ptt');
   btn.classList.remove('listening', 'thinking', 'speaking', 'disabled');
   if (state !== 'idle') btn.classList.add(state);
-  $('pttLabel').textContent = {
-    idle: 'Hold to speak', listening: 'Listening… let go to stop', thinking: 'Samajh raha hoon…',
-    speaking: 'Speaking…', disabled: 'Mic unavailable',
-  }[state];
+  const labels = SIMPLE
+    ? { idle: 'दबाकर बोलिए', listening: app.tapMode ? 'सुन रहा हूं… रोकने के लिए दबाइए' : 'सुन रहा हूं… छोड़ते ही रुकेगा',
+      thinking: 'समझ रहा हूं…', speaking: 'बोल रहा हूं…', disabled: 'माइक नहीं मिला' }
+    : { idle: 'Tap or hold to speak', listening: app.tapMode ? 'Listening… tap to stop' : 'Listening… let go to stop',
+      thinking: 'Samajh raha hoon…', speaking: 'Speaking…', disabled: 'Mic unavailable' };
+  $('pttLabel').textContent = labels[state];
 }
 
 function runRing(ms) {
@@ -187,6 +206,7 @@ async function press() {
   if (app.listening || app.busy) return;
   stopSpeaking();
   app.holding = true;
+  app.pressedAt = performance.now();
   const turn = ++app.turn;
   if (app.mode === 'none') {
     setPtt('disabled');
@@ -220,7 +240,33 @@ async function press() {
 
 function release() {
   app.holding = false;
-  if (app.listening && app.session) app.session.stop();
+  if (!app.listening) return;
+  if (!app.tapMode && performance.now() - app.pressedAt < TAP_MS) {
+    // A quick tap: keep listening until the next tap (or the 8 s limit).
+    app.tapMode = true;
+    setPtt('listening');
+    return;
+  }
+  app.session?.stop();
+}
+
+/** Button or key down: a second tap ends tap mode; otherwise start (tap or hold). */
+function down() {
+  if (app.listening && app.tapMode) {
+    app.tapMode = false;
+    app.ignoreUp = true;
+    app.session?.stop();
+    return;
+  }
+  press();
+}
+
+function up() {
+  if (app.ignoreUp) {
+    app.ignoreUp = false;
+    return;
+  }
+  release();
 }
 
 // Push-to-talk only: the mic is on only while the button is held. There is no automatic listening
@@ -262,6 +308,7 @@ function finishListening(next) {
   stopRing();
   if (app.listening && app.began) beep(440);
   app.listening = false;
+  app.tapMode = false;
   app.session = null;
   setPtt('idle');
   next();
@@ -275,7 +322,7 @@ function micError(code) {
 }
 
 function tooShort() {
-  showTranscript('Hold the button while you speak.', false);
+  showTranscript(SIMPLE ? 'फिर से दबाइए और बोलिए।' : 'Tap again and speak, or hold the button while you speak.', false);
 }
 
 function handleRecognition(r) {
@@ -345,8 +392,8 @@ async function send(text, source, extras = {}) {
   } finally {
     app.busy = false;
   }
+  showReply(r.reply, gloss(r), r.note); // before applyState, so the question isn't shown twice
   applyState(r.state);
-  showReply(r.reply, gloss(r), r.note);
   renderParse(r.parse);
   setPtt('speaking');
   await speak(r.reply);
@@ -413,8 +460,12 @@ function renderQuestion() {
   const box = $('answers');
   box.replaceChildren();
   if (!p) return;
+  // Shown here unless the reply above already says it (e.g. after a reload, or on another phone).
+  const q = (SIMPLE ? p.questionHi : p.question) ?? '';
+  const said = $('replyBox').hidden ? '' : $(SIMPLE ? 'replyDeva' : 'replyRoman').textContent;
+  $('questionText').textContent = q === said ? '' : q;
   for (const a of p.answers) {
-    box.append(el('button', { type: 'button', text: a.label, onclick: () => send(a.say, 'chip') }));
+    box.append(el('button', { type: 'button', text: SIMPLE ? (a.hi ?? a.label) : a.label, lang: SIMPLE ? 'hi' : undefined, onclick: () => send(a.say, 'chip') }));
   }
 }
 
@@ -555,25 +606,27 @@ function wire() {
   btn.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     btn.setPointerCapture?.(e.pointerId);
-    press();
+    down();
   });
-  btn.addEventListener('pointerup', release);
-  btn.addEventListener('pointercancel', release);
+  btn.addEventListener('pointerup', up);
+  btn.addEventListener('pointercancel', up);
   btn.addEventListener('contextmenu', (e) => e.preventDefault());
-  btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); press(); } });
-  btn.addEventListener('keyup', (e) => { if (e.key === 'Enter') release(); });
+  btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); down(); } });
+  btn.addEventListener('keyup', (e) => { if (e.key === 'Enter') up(); });
 
   const typing = () => ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'Space' || e.repeat || typing()) return;
+    if (e.code !== 'Space' || e.repeat || typing() || e.target.closest?.('button:not(#ptt)')) return;
     e.preventDefault();
-    press();
+    down();
   });
   window.addEventListener('keyup', (e) => {
-    if (e.code !== 'Space' || typing()) return;
+    if (e.code !== 'Space' || typing() || e.target.closest?.('button:not(#ptt)')) return;
     e.preventDefault();
-    release();
+    up();
   });
+  $('galatBtn').addEventListener('click', () => send('galat', 'chip'));
+  $('tourBtn').addEventListener('click', () => startTour());
 
   $('typeForm').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -622,6 +675,9 @@ async function init() {
     showBanner('slow');
   }
   checkMic();
+  setPtt(app.mode === 'none' ? 'disabled' : 'idle');
+  if (SIMPLE) keepScreenOn();
+  else if (!tourSeen()) startTour();
   // Voices load late in some browsers; check once they have had a moment.
   setTimeout(() => {
     const v = voiceStatus();
@@ -629,5 +685,98 @@ async function init() {
     $('status').append(el('li', { class: `pill ${v === 'hi-IN' ? 'ok' : 'warn'}`, text: `Voice: ${v ?? 'none'}` }));
   }, 1500);
 }
+
+// ---------- the milkman's view: keep the screen on while the page is open ----------
+async function keepScreenOn() {
+  if (!('wakeLock' in navigator)) return;
+  const lock = async () => {
+    try {
+      await navigator.wakeLock.request('screen');
+    } catch {
+      // battery saver or an old browser: the screen may still turn off
+    }
+  };
+  await lock();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') lock(); });
+}
+
+// ---------- onboarding tour for judges (skippable, shown once, reopened from the header) ----------
+const TOUR = [
+  { title: 'Welcome to Doodh Hisaab',
+    text: 'A doorstep milkman keeps his whole customer ledger by voice. A change said at the door is saved, read back in his ear and sent to the family. This one-minute tour shows what is on this screen. Skip it any time.' },
+  { sel: '#status', title: "What's running",
+    text: "These show the voice services. With no API keys, the browser's own speech-to-text and the built-in parser run the whole flow; keys only add Sarvam and OpenAI. \"Ledger: yours only\" means your test entries are private to you." },
+  { sel: '.talk-card', title: 'Speak',
+    text: 'Tap the big button, say a change in Hindi or Hinglish, and tap again (or hold it while you speak). Try "Flat 12, aaj do liter". It reads back what it saved; say "galat" to undo.' },
+  { sel: '#chips', card: true, title: 'No mic? Tap these',
+    text: 'Each chip sends a real sentence through the same path as the mic, including the hard ones: two Gupta families, "kal" (yesterday or tomorrow?), Devanagari, and a noisy "12 or 21".' },
+  { sel: '#parseCard', title: 'What the parser understood',
+    text: 'Open this to see how a sentence was read: home, amount, dates, and why it asked a question. Rules do this with no AI, so the same words always give the same result. With a key, an AI fallback only rewrites sentences the rules can\'t read, and always asks "Sahi hai?" first.' },
+  { sel: '#route', card: true, title: "Today's route",
+    text: "Every home with today's and tomorrow's quantity. An entry changes it at once; \"band\" means no milk that day." },
+  { sel: '#outbox', card: true, title: 'Family WhatsApp (simulated)',
+    text: 'Each change goes to the family after a 30-second undo window. Tap "galat" as the family: the milkman hears it on his next press and fixes it by voice.' },
+  { sel: '#bill', card: true, title: 'Month bill',
+    text: 'A day-by-day bill for each home. Say "Mahine ka bill banao", then "haan", to send every family theirs.' },
+  { sel: '#reset', title: 'Start fresh any time',
+    text: "Reset demo clears your test entries. The date is fixed at 28 Nov 2026 so the sample month is the same for everyone. \"Open the milkman's simple view\" at the bottom shows the Hindi screen he uses: just the button." },
+];
+
+function tourSeen() {
+  try {
+    return localStorage.getItem('dh_tour_done') === '1';
+  } catch {
+    return false;
+  }
+}
+
+let tourAt = -1;
+function startTour() {
+  tourAt = 0;
+  $('tour').hidden = false;
+  document.body.classList.add('touring');
+  showTourStep();
+}
+
+function endTour() {
+  document.querySelector('.tour-focus')?.classList.remove('tour-focus');
+  $('tour').hidden = true;
+  document.body.classList.remove('touring');
+  tourAt = -1;
+  try {
+    localStorage.setItem('dh_tour_done', '1');
+  } catch {
+    // private window: the tour may show again next time
+  }
+}
+
+function showTourStep() {
+  const step = TOUR[tourAt];
+  document.querySelector('.tour-focus')?.classList.remove('tour-focus');
+  $('tourStep').textContent = `${tourAt + 1} of ${TOUR.length}`;
+  $('tourTitle').textContent = step.title;
+  $('tourText').textContent = step.text;
+  $('tourBack').hidden = tourAt === 0;
+  $('tourNext').textContent = tourAt === TOUR.length - 1 ? 'Done' : 'Next';
+  let target = step.sel ? document.querySelector(step.sel) : null;
+  if (target && step.card) target = target.closest('.card') ?? target;
+  if (target) {
+    target.classList.add('tour-focus');
+    // Near the top of the screen, so the tour card at the bottom doesn't cover it.
+    window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - 16, behavior: 'smooth' });
+  } else window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+$('tourNext').addEventListener('click', () => {
+  if (tourAt >= TOUR.length - 1) return endTour();
+  tourAt += 1;
+  showTourStep();
+});
+$('tourBack').addEventListener('click', () => {
+  tourAt = Math.max(0, tourAt - 1);
+  showTourStep();
+});
+$('tourSkip').addEventListener('click', endTour);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tourAt >= 0) endTour(); });
 
 init();

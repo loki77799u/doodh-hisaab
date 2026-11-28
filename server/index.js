@@ -53,14 +53,17 @@ function pendingView(state) {
     const h = state.homes.find((x) => x.id === id);
     const sameName = p.options.length === 2 && p.options.every((o) => state.homes.find((x) => x.id === o).name === h.name);
     const say = sameName && h.qualifier ? `${h.qualifier.roman} wale` : h.label;
-    return { id, say, label: say };
+    const hi = sameName && h.qualifier ? `${h.qualifier.deva} वाले` : h.spoken.deva;
+    return { id, say, label: say, hi };
   };
   // Saved with the question when it was asked, so confirm_bill and confirm_llm show it too (R-12).
   const question = p.question?.roman ?? null;
+  const questionHi = p.question?.deva ?? null;
   const answers = p.kind === 'which_home' ? p.options.map(optionLabel)
-    : p.kind === 'which_kal' ? [{ say: 'Aane wala', label: 'Aane wala (future)' }, { say: 'Beeta hua', label: 'Beeta hua (past)' }]
-      : [{ say: 'Haan', label: 'Haan' }, { say: 'Nahi', label: 'Nahi' }];
-  return { kind: p.kind, question, answers, attempts: p.attempts };
+    : p.kind === 'which_kal'
+      ? [{ say: 'Aane wala', label: 'Aane wala (future)', hi: 'आने वाला' }, { say: 'Beeta hua', label: 'Beeta hua (past)', hi: 'बीता हुआ' }]
+      : [{ say: 'Haan', label: 'Haan', hi: 'हां' }, { say: 'Nahi', label: 'Nahi', hi: 'नहीं' }];
+  return { kind: p.kind, question, questionHi, answers, attempts: p.attempts };
 }
 
 export function createApp(config = loadConfig(), { persist = true } = {}) {
