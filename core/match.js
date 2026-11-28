@@ -52,10 +52,16 @@ function qualifierMatches(home, q) {
   return Boolean((q.wing && home.qualifier.wing === q.wing) || (q.num && home.qualifier.num === q.num));
 }
 
-/** Per-home score for one reading of the sentence. */
-export function scoreHome(home, ev) {
+/**
+ * Per-home score for one reading of the sentence. `numberHit`: some home's number matched what was
+ * said (≥ 0.9). Then a home whose number has nothing to do with it keeps only half its name score:
+ * "Gupta ji B-102" names B-102, not the other Gupta at Flat 7. A related number (12 ↔ 21) keeps the
+ * full name score, so "Sharma ji flat 21" still asks.
+ */
+export function scoreHome(home, ev, { numberHit = false } = {}) {
   const num = Math.max(0, ...ev.numbers.map((m) => numberScore(home, m)));
-  const name = Math.max(0, ...ev.names.map((t) => nameScore(home, t)));
+  let name = Math.max(0, ...ev.names.map((t) => nameScore(home, t)));
+  if (numberHit && num === 0) name /= 2;
   let score = Math.max(num, name);
   if (num >= 0.9 && name >= 0.7) score += 0.1; // name and number agree
   if (score > 0) {
@@ -70,10 +76,11 @@ export function scoreHome(home, ev) {
 
 /** Scores every home across STT alternatives, weighted by confidence. Ties keep route order. */
 export function scoreHomes(homes, evidences, weights = [1]) {
+  const hits = evidences.map((ev) => homes.some((h) => ev.numbers.some((m) => numberScore(h, m) >= 0.9)));
   return homes
     .map((home) => ({
       id: home.id,
-      score: evidences.reduce((sum, ev, i) => sum + (weights[i] ?? 0) * scoreHome(home, ev), 0),
+      score: evidences.reduce((sum, ev, i) => sum + (weights[i] ?? 0) * scoreHome(home, ev, { numberHit: hits[i] }), 0),
       route: home.route,
     }))
     .sort((a, b) => b.score - a.score || a.route - b.route)

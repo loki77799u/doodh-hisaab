@@ -90,8 +90,8 @@ npm install
 npm test
 ```
 
-101 tests cover:
-- 53 phrases (Roman, Devanagari, English) with the expected parse and spoken reply, including regressions from review #1
+106 tests cover:
+- 58 phrases (Roman, Devanagari, English) with the expected parse and spoken reply, including regressions from review #1
 - 16 multi-step dialogs
 - bill totals, and the ≤ 8-word read-back rule
 - an API test that boots the server with no keys and runs the whole flow over HTTP

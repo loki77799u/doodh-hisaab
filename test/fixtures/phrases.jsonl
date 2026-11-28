@@ -52,3 +52,8 @@
 {"id":"P51","review":"R-10","in":"Sharma ji a 2 extra","expect":{"mode":"add","home":"flat-12","liters":2,"needs":null},"reply":"Flat 12, do liter extra. Likh liya.","note":"'a' before a quantity is the English article, not wing A"}
 {"id":"P52","review":"R-10","in":"Sharma ji a 2 liter","expect":{"mode":"set","home":"flat-12","liters":2}}
 {"id":"P53","review":"R-10","in":"b 204 ek liter extra","expect":{"mode":"add","home":"b-204","liters":1},"note":"a wing letter + number is still a home"}
+{"id":"P54","review":"B-102","in":"Gupta ji B-102 aaj band","expect":{"mode":"skip","home":"b-102","needs":null,"candidates":[{"id":"b-102","score":1},{"id":"flat-7","score":0.45}]},"reply":"Gupta ji B-wing, aaj band. Likh liya.","note":"name + number pick the home; the other Gupta's unrelated number rules him out"}
+{"id":"P55","review":"B-102","in":"गुप्ता जी बी 102 आज बंद","expect":{"mode":"skip","home":"b-102","needs":null}}
+{"id":"P56","review":"B-102","in":"Gupta ji flat 7 aaj band","expect":{"mode":"skip","home":"flat-7","needs":null}}
+{"id":"P57","review":"B-102","in":"Gupta ji flat 99 aaj band","expect":{"home":null,"needs":"which_home","options":["b-102","flat-7"]},"note":"a number that matches no home doesn't pick a Gupta"}
+{"id":"P58","review":"B-102","in":"Sharma ji flat 21 aaj band","expect":{"home":null,"needs":"which_home","options":["flat-21","flat-12"]},"note":"12 and 21 are related numbers, so a name/number clash still asks"}

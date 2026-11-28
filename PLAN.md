@@ -5,7 +5,7 @@
 **Status (27 Nov, evening):** CP0–CP3 done ahead of schedule.
 - The private repo is up.
 - `docker compose up` from a fresh GitHub clone with no `.env` is healthy on :3000.
-- 101 tests pass (after the review #1 fixes in §10.4 and the live-link mode).
+- 106 tests pass (after the review #1 fixes in §10.4 and the live-link mode).
 - The zero-key flow works with chips and typed text.
 - The full-history secret scan is clean.
 
@@ -791,7 +791,7 @@ Review #1 (reviewed at `25b96c2`, 27 Nov). Regression tests are tagged with the 
 | R-11 | Minor | Family sahi/galat buttons shown while the message was still queued | Fixed | `da3c1c6` | manual |
 | R-12 | Minor | Test-count drift, `pendingView` null for bill/AI questions, dead code | Fixed | `5157b1f` | api test |
 
-Found while fixing, not in the review (open): "Gupta ji B-102 aaj band" still asks "Kaunse Gupta ji?" even though the number names B-102, because the second Gupta's name score (0.9) breaks the confidence gap. "B 102 aaj band" alone saves correctly.
+Found while fixing, not in the review: "Gupta ji B-102 aaj band" asked "Kaunse Gupta ji?" even though the number names B-102, because the second Gupta's name score (0.9) broke the confidence gap. **Fixed 29 Nov:** when some home's number matches what was said, a home whose number is unrelated keeps only half its name score. A related number (12 ↔ 21) still asks. Tests P54–P58.
 
 ---
 
