@@ -21,6 +21,12 @@ function modelName(value, fallback) {
   return v || fallback;
 }
 
+function keepAwakeUrl(env) {
+  if (!['1', 'true', 'yes'].includes((env.KEEP_AWAKE ?? '').trim().toLowerCase())) return null;
+  const url = (env.KEEP_AWAKE_URL || env.RENDER_EXTERNAL_URL || '').trim().replace(/\/+$/, '');
+  return /^https:\/\/[^\s/]+$/.test(url) ? `${url}/api/health` : null;
+}
+
 export function loadConfig(env = process.env) {
   const demoDate = (env.DEMO_DATE ?? '').trim() || '2026-11-28';
   return {
@@ -39,6 +45,9 @@ export function loadConfig(env = process.env) {
     perVisitor: ['1', 'true', 'yes'].includes((env.PER_VISITOR ?? '').trim().toLowerCase()),
     // Paid voice calls (speech-to-text + AI fallback) allowed per IST day, across all visitors.
     dailySpendLimit: /^\d+$/.test((env.DAILY_SPEND_LIMIT ?? '').trim()) ? Number(env.DAILY_SPEND_LIMIT) : 300,
+    // KEEP_AWAKE=1 on Render's free plan: the server calls its own public URL every 10 minutes, so the
+    // host never sees 15 idle minutes and never puts it to sleep (which would wipe the ledgers).
+    keepAwakeUrl: keepAwakeUrl(env),
     trustProxy: /^\d+$/.test((env.TRUST_PROXY ?? '').trim()) ? Number(env.TRUST_PROXY) : 1,
     dataDir: env.DATA_DIR || fileURLToPath(new URL('../data/', import.meta.url)),
   };

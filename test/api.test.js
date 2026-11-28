@@ -108,3 +108,11 @@ test('R-07 trusts one proxy hop by default, so the rate limit is per user on a h
   const { app } = createApp(loadConfig({}), { persist: false });
   assert.equal(app.get('trust proxy'), 1);
 });
+
+test('keep-awake: off unless asked; uses the public https URL Render provides', () => {
+  assert.equal(loadConfig({}).keepAwakeUrl, null);
+  assert.equal(loadConfig({ RENDER_EXTERNAL_URL: 'https://x.onrender.com' }).keepAwakeUrl, null);
+  assert.equal(loadConfig({ KEEP_AWAKE: '1', RENDER_EXTERNAL_URL: 'https://x.onrender.com/' }).keepAwakeUrl, 'https://x.onrender.com/api/health');
+  assert.equal(loadConfig({ KEEP_AWAKE: '1', KEEP_AWAKE_URL: 'http://insecure.example' }).keepAwakeUrl, null);
+  assert.equal(loadConfig({ KEEP_AWAKE: '1' }).keepAwakeUrl, null);
+});

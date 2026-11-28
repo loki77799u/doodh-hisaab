@@ -131,7 +131,7 @@ export function createApp(config = loadConfig(), { persist = true } = {}) {
   app.use('/api', express.json({ limit: '32kb' }));
 
   // Health checks come before the session middleware, so they never create a visitor ledger.
-  app.get('/api/health', (_req, res) => res.json({ ok: true }));
+  app.get('/api/health', (_req, res) => res.json({ ok: true, upSec: Math.round(process.uptime()) }));
   app.use('/api', sessions ? sessions.middleware : (req, _res, next) => { req.store = single; next(); });
 
   app.post('/api/room', (req, res) => {
@@ -276,6 +276,13 @@ if (isMain) {
     const s = publicStatus(config);
     console.log(`Doodh Hisaab is running. Open http://localhost:${config.port}  (Sarvam: ${s.stt.sarvam}, OpenAI: ${s.stt.openai})`);
   });
+  // Keep the free host awake (see config.keepAwakeUrl). Failures are ignored; the next try is 10 min later.
+  if (config.keepAwakeUrl) {
+    console.log('Keep-awake: calling the public health URL every 10 minutes.');
+    setInterval(() => {
+      fetch(config.keepAwakeUrl, { signal: AbortSignal.timeout(15000) }).catch(() => {});
+    }, 10 * 60 * 1000).unref();
+  }
   const stop = () => {
     store?.flush();
     server.close(() => process.exit(0));

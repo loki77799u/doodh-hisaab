@@ -74,7 +74,7 @@ Never commit `.env`; it is in `.gitignore`. If you host this publicly with a key
 
 ## Live link (HTTPS, for phones)
 
-**https://doodh-hisaab.onrender.com** — same build as this repo. Open it on a phone, allow the mic, hold the button and speak. The first visit after a quiet spell can take up to a minute while the free instance wakes up.
+**https://doodh-hisaab.onrender.com** — same build as this repo. Open it on a phone, allow the mic, tap the button and speak.
 
 Phone browsers only allow the mic on HTTPS, so the field test uses a hosted copy. [`render.yaml`](render.yaml) is a Render Blueprint for it: Render → **New → Blueprint** → this repo. The live copy runs with:
 
@@ -82,10 +82,10 @@ Phone browsers only allow the mic on HTTPS, so the field test uses a hosted copy
 - `DEMO_DATE=2026-11-28`: the same seed data and "aaj" for everyone.
 - `/?view=doodhwala` is the milkman's screen: Hindi only, one big button (tap to start and tap again to stop, or hold), what was heard, the reply, the answer buttons and a big "गलत" button. It keeps the phone screen on. For a field test, give him `/?room=milkman&view=doodhwala` and open `/?room=milkman` yourself to watch the full screen, the parse and the phrase log.
 - **His own homes:** in the full view, "Homes on this route → Edit homes" replaces the 10 demo homes with the milkman's real ones (place, name, usual amount, liter or packet, price). The parser then understands their numbers and names in Roman or Devanagari (अग्रवाल matches "Agarwal"; add another spelling after "/" for rare names, e.g. "Rao / राव"). Two homes with one name get a qualifier, so it asks "Kaunse Gupta ji: A-wing ya 14 number?". "Reset demo" keeps his homes; "Back to demo homes" brings the sample back.
-- The free plan forgets ledgers when it sleeps. An open page pings it every 4 minutes to keep it awake, and both phones keep a copy of his homes, so after a restart the homes come back by themselves (entries made before the restart are lost).
+- The free plan sleeps after 15 idle minutes, which would wipe the in-memory ledgers. With `KEEP_AWAKE=1` the server calls its own public URL every 10 minutes, so it never goes idle and no phone needs to stay open. As a second guard, both phones keep a copy of his homes and put them back after any restart (a deploy, say); entries made before a restart are lost.
 - First-time visitors get a short, skippable tour of the screen ("How it works (tour)" in the header reopens it).
 - Keys are optional and entered only in the Render dashboard. With none, the browser's own speech-to-text is used. With a key, `DAILY_SPEND_LIMIT` (default 300 calls per day) caps the spend on top of the per-IP limit.
-- The free plan sleeps after about 15 minutes idle; the first visit after that takes up to a minute. Live ledgers are kept in memory, so a restart starts everyone fresh.
+- Live ledgers are kept in memory, so a restart (a deploy) starts everyone fresh. `KEEP_AWAKE=1` stops the free plan from sleeping, so there is no one-minute cold start.
 
 ## Tests
 
@@ -94,7 +94,7 @@ npm install
 npm test
 ```
 
-114 tests cover:
+115 tests cover:
 - 58 phrases (Roman, Devanagari, English) with the expected parse and spoken reply, including regressions from review #1
 - 16 multi-step dialogs
 - bill totals, and the ≤ 8-word read-back rule
