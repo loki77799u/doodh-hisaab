@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="Doodh Hisaab: a voice-first milk ledger for doorstep milkmen. Speak a change at the door; it is saved, read back and sent to the family.">
+  <meta name="description" content="Doodh Hisaab: a voice-first milk ledger for doorstep milkmen. Speak a change at the door; it is saved and read back. At home he checks the day's messages and sends each family theirs on WhatsApp with one tap.">
   <meta name="color-scheme" content="light dark">
   <title>Doodh Hisaab</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f766e'/%3E%3Cpath d='M24 14h16v6l4 8v20a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4V28l4-8z' fill='%23fff'/%3E%3C/svg%3E">
@@ -15,7 +15,7 @@
       <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14"/><path d="M24 14h16v6l4 8v20a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4V28l4-8z"/></svg>
       <div>
         <h1 data-hi="दूध हिसाब">Doodh Hisaab</h1>
-        <p class="tagline">Voice milk ledger for doodhwalas. Speak a change at the door; it is saved, read back and sent to the family.</p>
+        <p class="tagline">Voice milk ledger for doodhwalas. Speak a change at the door; it is saved and read back. At home he checks the day's messages, then sends each family theirs on WhatsApp with one tap.</p>
       </div>
     </div>
     <div class="demo-date">
@@ -67,6 +67,7 @@
         </div>
 
         <button type="button" id="galatBtn" class="galat simple-only" lang="hi">गलत — पिछली एंट्री हटाओ</button>
+        <button type="button" id="sendListBtn" class="send-list-btn simple-only" lang="hi" aria-controls="sendPanel">संदेश भेजें (0)</button>
 
         <form id="typeForm" class="type-form" autocomplete="off">
           <label for="typeBox" class="sr-only">Type instead of speaking</label>
@@ -87,6 +88,18 @@
       </details>
     </section>
 
+    <!-- The milkman's Hindi list of messages to send, opened from "संदेश भेजें" in his simple view. -->
+    <section class="card send-panel simple-only" id="sendPanel" hidden aria-labelledby="sendPanelTitle" lang="hi">
+      <div class="card-head">
+        <h2 id="sendPanelTitle">भेजने वाले संदेश</h2>
+        <button type="button" class="secondary" id="sendPanelClose">वापस</button>
+      </div>
+      <p class="send-help">पहले पढ़िए। कुछ गलत सुना हो तो बोलकर ठीक कीजिए ("गलत", या सही एंट्री), फिर भेजिए।</p>
+      <ul class="outbox" id="sendPanelList" data-empty="अभी भेजने को कुछ नहीं।"></ul>
+      <h3 class="sent-head" id="sendPanelSentHead" hidden>भेज दिए</h3>
+      <ul class="outbox sent" id="sendPanelSent"></ul>
+    </section>
+
     <section class="col side" aria-label="Ledger">
       <div class="card" id="homesCard">
         <div class="card-head">
@@ -96,7 +109,7 @@
         <p class="muted small" id="homesIntro"></p>
         <button type="button" id="editHomes" class="secondary">Edit homes</button>
         <form id="homesForm" class="homes-form" hidden novalidate>
-          <p class="muted small">One row per home. <b>Place</b>: "Flat 12", "B-204" or just "14" (can be empty if there is a name). <b>Name</b>: as he says it; add another spelling after "/" if he says it differently, e.g. "Rao / राव". <b>Usual</b>: liters (or packets) a day.</p>
+          <p class="muted small">One row per home. <b>Place</b>: "Flat 12", "B-204" or just "14" (can be empty if there is a name). <b>Name</b>: as he says it; add another spelling after "/" if he says it differently, e.g. "Rao / राव". <b>Usual</b>: liters (or packets) a day. <b>WhatsApp</b> (optional): the family's Indian mobile, typed any way ("98765 43210", "+91-98765-43210"); without one, WhatsApp asks which contact.</p>
           <div class="home-row head" aria-hidden="true"><span>Place</span><span>Name</span><span>Usual</span><span>Unit</span><span>₹ each</span><span></span></div>
           <div id="homeRows"></div>
           <button type="button" id="addHome" class="secondary">+ Add home</button>
@@ -118,12 +131,18 @@
         <ol class="route" id="route"></ol>
       </div>
 
-      <div class="card">
+      <div class="card" id="sendCard">
         <div class="card-head">
-          <h2>Family WhatsApp <span class="muted small">(simulated)</span></h2>
+          <h2>To send on WhatsApp</h2>
+          <span class="muted small" id="toSendCount"></span>
         </div>
-        <p class="muted small">Each change is sent after the undo window. Tap <b>galat</b> as the family to flag a mistake: the milkman hears it on his next press.</p>
-        <ul class="outbox" id="outbox"></ul>
+        <p class="muted small">Nothing goes to a family by itself. When he gets home he reads each message, fixes anything misheard by voice ("galat", or the corrected entry), then taps <b>Send on WhatsApp</b>: WhatsApp opens with the text filled in and he presses send. No Business API, no cost. The demo homes have no numbers, so WhatsApp asks which contact.</p>
+        <ul class="outbox" id="toSend" data-empty="Nothing to send. Say a change, or &quot;Mahine ka bill banao&quot;."></ul>
+        <details class="sent-box" id="sentBox">
+          <summary>Sent <span class="muted small" id="sentCount"></span></summary>
+          <p class="muted small">Tapped by mistake, or it didn't go? <b>Mark not sent</b> puts it back on the list.</p>
+          <ul class="outbox sent" id="sentList" data-empty="Nothing sent yet."></ul>
+        </details>
       </div>
 
       <div class="card">

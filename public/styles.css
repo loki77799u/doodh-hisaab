@@ -207,20 +207,47 @@ kbd {
 .route li.flash { animation: flash 1.6s ease; }
 @keyframes flash { from { background: var(--accent-soft); } to { background: transparent; } }
 
-/* Outbox */
-.outbox { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 10px; max-height: 520px; overflow: auto; }
-.outbox:empty::after { content: "No messages yet."; color: var(--muted); font-size: 0.88rem; }
-.msg { background: var(--wa); color: var(--wa-ink); border-radius: 12px 12px 12px 4px; padding: 10px 12px; display: grid; gap: 6px; }
-.msg.dropped { opacity: 0.55; }
-.msg.dropped .text { text-decoration: line-through; }
-.msg .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 0.75rem; opacity: 0.8; }
+/* To send on WhatsApp */
+.outbox { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 10px; max-height: 620px; overflow: auto; }
+.outbox:empty::after { content: attr(data-empty); color: var(--muted); font-size: 0.88rem; }
+.msg { background: var(--wa); color: var(--wa-ink); border-radius: 12px 12px 12px 4px; padding: 10px 12px; display: grid; gap: 8px; }
+.msg.sent { background: var(--surface-2); color: var(--ink); }
+.msg.correction:not(.sent) { box-shadow: inset 4px 0 0 var(--warn); }
+.msg .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 0.75rem; opacity: 0.85; }
+.msg .meta .when { font-weight: 600; }
 .msg .text { white-space: pre-wrap; font-size: 0.9rem; overflow-wrap: anywhere; }
+.msg .to { font-size: 0.78rem; opacity: 0.8; }
 .msg .actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .msg .actions button {
-  border: 1px solid color-mix(in srgb, var(--wa-ink) 25%, transparent); background: transparent; color: inherit;
-  border-radius: 8px; padding: 3px 10px; cursor: pointer; font-size: 0.82rem;
+  border: 1px solid var(--line); background: var(--surface); color: inherit;
+  border-radius: 8px; padding: 4px 10px; cursor: pointer; font-size: 0.82rem;
 }
-.msg .reply-tag { font-size: 0.8rem; font-weight: 600; }
+.wa-btn {
+  display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 16px;
+  border-radius: 10px; background: #128c4b; color: #fff; font-weight: 700; text-decoration: none; text-align: center;
+}
+.wa-btn:hover { background: #0e7a40; }
+.wa-btn:focus-visible { outline: 3px solid color-mix(in srgb, #128c4b 55%, transparent); outline-offset: 2px; }
+.sent-box { margin-top: 12px; }
+.sent-box summary { cursor: pointer; font-weight: 600; font-size: 0.92rem; }
+.sent-box > p { margin-top: 6px; }
+
+/* The milkman's list (simple view) */
+.send-list-btn {
+  width: 100%; min-height: 60px; font-size: 1.25rem; font-weight: 700; border-radius: 12px; cursor: pointer;
+  background: var(--surface-2); color: var(--ink); border: 1.5px solid var(--line);
+}
+.send-list-btn.has-items { background: #128c4b; color: #fff; border-color: transparent; }
+.send-panel { display: grid; gap: 10px; }
+.send-help { font-size: 1.05rem; }
+.send-panel .outbox { max-height: none; }
+.send-panel .msg .text { font-size: 1.02rem; }
+.send-panel .msg .meta { font-size: 0.95rem; }
+.send-panel .wa-btn { min-height: 60px; font-size: 1.3rem; }
+.send-panel .msg .actions button { font-size: 1rem; padding: 8px 12px; }
+.sent-head { font-size: 1.1rem; margin: 6px 0 0; }
+.send-panel h2 { font-size: 1.3rem; margin: 0; }
+.send-panel .msg .to { font-size: 0.9rem; }
 
 /* Bill */
 #billHome { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: var(--surface); margin: 4px 0 10px; max-width: 100%; }
@@ -242,6 +269,7 @@ kbd {
 /* ---------- The milkman's simple view (/?view=doodhwala): Hindi, one button, nothing else ---------- */
 .simple-only { display: none; }
 html.simple .simple-only { display: block; }
+html.simple .send-panel { display: grid; }
 html.simple body { max-width: 560px; }
 html.simple .tagline, html.simple .demo-date, html.simple .status, html.simple .side,
 html.simple .talk > .card:not(.talk-card), html.simple .type-form, html.simple .foot,
@@ -294,6 +322,7 @@ body.touring { padding-bottom: 240px; }
 }
 .home-row.bad input { border-color: var(--bad); }
 .home-row .remove { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 1.1rem; padding: 4px 6px; }
+.home-row input[name="whatsapp"] { grid-column: 1 / -2; }
 #homeRows { display: grid; gap: 6px; }
 .form-error { color: var(--bad); font-weight: 600; font-size: 0.9rem; }
 .primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 8px 16px; font-weight: 600; cursor: pointer; }
@@ -303,4 +332,5 @@ body.touring { padding-bottom: 240px; }
   .home-row input[name="place"] { grid-column: 1; }
   .home-row input[name="name"] { grid-column: 2 / 4; }
   .home-row .remove { grid-column: 4; grid-row: 1; }
+  .home-row input[name="whatsapp"] { grid-column: 1 / 4; }
 }

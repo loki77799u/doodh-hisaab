@@ -68,7 +68,6 @@ const app = {
   session: null,
   capTimer: null,
   ringTimer: null,
-  clockOffset: 0,
   prevSheet: new Map(),
   bills: null,
 };
@@ -208,33 +207,11 @@ async function press() {
   stopSpeaking();
   app.holding = true;
   app.pressedAt = performance.now();
-  const turn = ++app.turn;
+  app.turn += 1; // a reply still being spoken from an older turn stops here
   if (app.mode === 'none') {
     setPtt('disabled');
     if (!window.isSecureContext) showBanner('insecure');
     return;
-  }
-  if (app.view?.alerts > 0) {
-    // A family flagged an entry: he hears that first, then speaks the fix.
-    app.busy = true;
-    let r;
-    try {
-      r = await api('/api/alerts/next', {});
-    } catch {
-      showBanner('slow');
-      return;
-    } finally {
-      app.busy = false;
-    }
-    applyState(r.state);
-    if (r.alert) {
-      showReply(r.alert, 'A family replied "galat" to a message. Say the corrected entry.');
-      setPtt('speaking');
-      await speak(r.alert);
-      if (turn !== app.turn) return;
-      setPtt('idle');
-    }
-    if (!app.holding || app.listening || turn !== app.turn) return;
   }
   startListening();
 }
@@ -412,19 +389,24 @@ function gloss(r) {
         : e.mode === 'add' ? (e.liters > 0 ? `${qtyText(home, e.liters)} extra` : `${qtyText(home, -e.liters)} less`)
           : qtyText(home, e.liters) + (e.to === null ? ' every day' : '');
     const when = e.to === null ? `from ${dateText(e.from)}` : e.to === e.from ? `on ${dateText(e.from)}` : `${dateText(e.from)} to ${dateText(e.to)}`;
-    return `Saved for ${home.label} (${home.name}): ${what} ${when}. The family's WhatsApp goes out in ${app.view.undoWindowSec} s unless you say "galat".`;
+    return `Saved for ${home.label} (${home.name}): ${what} ${when}. Added to the "To send" list: he checks it at home and sends it with one tap. Say "galat" to remove it.`;
   }
-  if (r.undone) return 'Removed the last entry. Nothing will be sent for it (or a correction was sent).';
+  if (r.undone) {
+    return r.undone.sentIn
+      ? 'Removed the last entry. It had already been sent, so a correction for the family is now on the "To send" list.'
+      : 'Removed the last entry. It drops out of the unsent message, so the family never sees it.';
+  }
   const asked = {
     which_home: 'Not sure which home, so it asks instead of guessing. Nothing saved yet.',
     which_kal: '"Kal" can mean yesterday or tomorrow; it asks which. Nothing saved yet.',
     confirm_large: 'More than 5 liters is unusual, so it double-checks.',
-    confirm_bill: 'Bills are ready. Say "haan" to send every family its day-by-day bill.',
+    confirm_bill: 'Bills are worked out. Say "haan" to put every family\'s day-by-day bill on the "To send" list. Nothing is sent until he taps.',
     confirm_llm: 'The AI fallback rewrote the sentence. It is saved only after you confirm.',
   }[r.asked];
   if (asked) return asked;
   if (/pehle se chalu/.test(r.reply.roman)) return 'Delivery is already on. Nothing changed.';
-  if (/bill bhej diya/.test(r.reply.roman)) return 'Day-by-day bills sent to every family (see WhatsApp).';
+  if (/bill bhejne ki list mein/.test(r.reply.roman)) return 'One day-by-day bill per home is on the "To send" list. He sends each with one tap.';
+  if (/pehle hi bhej diye/.test(r.reply.roman)) return 'Every bill up to this date was already sent. "Mark not sent" puts one back.';
   if (/baad mein/.test(r.reply.roman)) return 'No clear answer twice, so it is parked in Pending.';
   if (!p) return '';
   if (p.intent === 'morning_list') return 'Morning check: homes with no milk today, and the total to carry.';
@@ -518,34 +500,84 @@ function renderRoute() {
   $('routeTotal').textContent = `${dateText(v.today)} · ${v.morning.off.length} off · ${fmt(v.morning.total)} L to carry`;
 }
 
-function secondsLeft(msg) {
-  return Math.max(0, Math.ceil((msg.sendAt - (Date.now() + app.clockOffset)) / 1000));
+// ---------- the "To send" list: he sends each family its message himself, one tap each ----------
+const KIND_EN = { change: 'Change', correction: 'Correction', bill: 'Month bill' };
+const KIND_HI = { change: 'बदलाव', correction: 'सुधार', bill: 'महीने का बिल' };
+const timeText = (ms) => new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+
+/** The wa.me link is built on the server; only https://wa.me/ links are ever put in an href. */
+function waButton(row, label) {
+  const ok = typeof row.link === 'string' && row.link.startsWith('https://wa.me/');
+  return el('a', {
+    class: 'wa-btn', href: ok ? row.link : undefined, target: '_blank', rel: 'noopener', lang: SIMPLE ? 'hi' : undefined,
+    onclick: () => markSent(row),
+  }, label);
 }
 
-function renderOutbox() {
-  const list = $('outbox');
-  list.replaceChildren();
-  for (const m of app.view.outbox) {
-    const home = homeById(m.homeId);
-    const status = m.status === 'queued' ? `sending in ${secondsLeft(m)} s`
-      : m.status === 'dropped' ? 'not sent (undone)' : 'sent ✓✓';
-    const actions = el('div', { class: 'actions' });
-    if (m.status === 'queued') actions.append(el('button', { type: 'button', text: 'Send now', onclick: () => post(`/api/outbox/${m.id}/send-now`) }));
-    // The family can only answer a message they have received (R-11); "Send now" skips the wait.
-    if (m.kind === 'change' && m.status === 'sent') {
-      if (m.familyReply) actions.append(el('span', { class: 'reply-tag', text: `Family replied: ${m.familyReply}` }));
-      else {
-        actions.append(
-          el('button', { type: 'button', text: 'Family: sahi ✓', onclick: () => post(`/api/outbox/${m.id}/reply`, { reply: 'sahi' }) }),
-          el('button', { type: 'button', text: 'Family: galat ✗', onclick: () => post(`/api/outbox/${m.id}/reply`, { reply: 'galat' }) }),
-        );
-      }
-    }
-    list.append(el('li', { class: `msg ${m.status}`, 'data-id': m.id },
-      el('div', { class: 'meta' }, el('span', { text: `To ${home?.label} · ${m.to}` }), el('span', { class: 'when', text: status })),
-      el('div', { class: 'text', text: m.text }),
-      actions.childNodes.length ? actions : null));
+async function markSent(row) {
+  // The link opens WhatsApp in a new tab or the app; this tab marks the row as sent.
+  let r;
+  try {
+    r = await api('/api/send/mark', { key: row.key, sig: row.sig }, { allowError: true });
+  } catch {
+    showBanner('slow');
+    return;
   }
+  if (r.state) applyState(r.state);
+  if (r.status === 409) {
+    showReply({ roman: 'Sandesh badal gaya. Naya wala bhejiye.', deva: 'संदेश बदल गया। नया वाला भेजिए।' },
+      'This message changed (a new entry came in) just as it was tapped, so it was not marked sent. Send the new one.');
+  }
+}
+
+async function markNotSent(id) {
+  try {
+    await post('/api/send/unmark', { id });
+  } catch {
+    showBanner('slow');
+  }
+}
+
+function toSendItem(row) {
+  const home = homeById(row.homeId);
+  const who = SIMPLE ? `${home?.hi ?? home?.label} · ${home?.name}` : `To ${home?.label} · ${home?.name}`;
+  const to = row.to ?? (SIMPLE ? 'नंबर नहीं: WhatsApp में नाम चुनिए' : 'no number: WhatsApp asks which contact');
+  return el('li', { class: `msg ${row.kind}` },
+    el('div', { class: 'meta' }, el('span', { text: who }), el('span', { class: 'when', text: SIMPLE ? KIND_HI[row.kind] : KIND_EN[row.kind] })),
+    el('div', { class: 'text', text: row.text }),
+    el('div', { class: 'to', text: to }),
+    waButton(row, SIMPLE ? 'WhatsApp पर भेजें' : 'Send on WhatsApp'));
+}
+
+function sentItem(m) {
+  const home = homeById(m.homeId);
+  return el('li', { class: `msg sent ${m.kind}` },
+    el('div', { class: 'meta' },
+      el('span', { text: SIMPLE ? `${home?.hi ?? home?.label} · ${KIND_HI[m.kind]}` : `${home?.label} · ${KIND_EN[m.kind]}` }),
+      el('span', { class: 'when', text: SIMPLE ? `भेजा ✓ ${timeText(m.sentAt)}` : `sent ✓ ${timeText(m.sentAt)}` })),
+    el('div', { class: 'text', text: m.text }),
+    el('div', { class: 'actions' },
+      el('button', { type: 'button', text: SIMPLE ? 'नहीं गया? वापस डालें' : 'Mark not sent', onclick: () => markNotSent(m.id) })));
+}
+
+function renderToSend() {
+  const { toSend, sent } = app.view;
+  $('toSendCount').textContent = toSend.length ? `${toSend.length} to send` : '';
+  $('toSend').replaceChildren(...toSend.map(toSendItem));
+  $('sentCount').textContent = sent.length ? `(${sent.length})` : '';
+  $('sentList').replaceChildren(...sent.map(sentItem));
+  if (!SIMPLE) return;
+  $('sendListBtn').textContent = `संदेश भेजें (${toSend.length})`;
+  $('sendListBtn').classList.toggle('has-items', toSend.length > 0);
+  $('sendPanelList').replaceChildren(...toSend.map(toSendItem));
+  const recent = sent.slice(0, 5);
+  $('sendPanelSentHead').hidden = !recent.length;
+  $('sendPanelSent').replaceChildren(...recent.map(sentItem));
+}
+
+function toggleSendPanel(open = $('sendPanel').hidden) {
+  $('sendPanel').hidden = !open;
+  if (open) $('sendPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 async function renderBill() {
@@ -579,11 +611,10 @@ function renderParked() {
 function applyState(view) {
   if (!view) return;
   app.view = view;
-  app.clockOffset = view.now - Date.now();
   app.bills = null;
   $('demoDate').value = view.today;
   renderRoute();
-  renderOutbox();
+  renderToSend();
   renderQuestion();
   renderParked();
   renderBill();
@@ -629,6 +660,11 @@ function wire() {
     up();
   });
   $('galatBtn').addEventListener('click', () => send('galat', 'chip'));
+  $('sendListBtn').addEventListener('click', () => toggleSendPanel());
+  $('sendPanelClose').addEventListener('click', () => {
+    toggleSendPanel(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
   $('editHomes').addEventListener('click', openHomesForm);
   $('addHome').addEventListener('click', () => { $('homeRows').append(homeRow({ usual: 1, unit: 'liter', price: 60 })); $('homeRows').lastChild.querySelector('input').focus(); });
   $('cancelHomes').addEventListener('click', closeHomesForm);
@@ -653,19 +689,6 @@ function wire() {
     showTranscript('', false);
   });
 
-  // Countdown for queued messages; refresh when one is due.
-  setInterval(() => {
-    if (!app.view) return;
-    let due = false;
-    for (const m of app.view.outbox) {
-      if (m.status !== 'queued') continue;
-      const left = secondsLeft(m);
-      const node = document.querySelector(`.msg[data-id="${m.id}"] .when`);
-      if (node) node.textContent = `sending in ${left} s`;
-      if (left === 0) due = true;
-    }
-    if (due) api('/api/state').then(applyState).catch(() => {});
-  }, 1000);
 }
 
 async function init() {
@@ -756,7 +779,8 @@ function homeRow(r = {}) {
     input('usual', { label: 'Usual a day', type: 'number', step: '0.25', min: '0', max: '40', inputmode: 'decimal' }),
     unit,
     input('price', { label: 'Price per unit in rupees', type: 'number', step: '1', min: '1', max: '1000', inputmode: 'numeric' }),
-    el('button', { type: 'button', class: 'remove', 'aria-label': 'Remove this home', text: '×', onclick: () => row.remove() }));
+    el('button', { type: 'button', class: 'remove', 'aria-label': 'Remove this home', text: '×', onclick: () => row.remove() }),
+    input('whatsapp', { label: "Family's WhatsApp number (optional)", type: 'tel', placeholder: 'WhatsApp (optional): 98765 43210', maxlength: 24, inputmode: 'tel', autocomplete: 'off' }));
   return row;
 }
 
@@ -777,7 +801,7 @@ async function saveHomes(e) {
   e.preventDefault();
   const rows = [...$('homeRows').children].map((row) => {
     const v = (n) => row.querySelector(`[name="${n}"]`).value.trim();
-    return { place: v('place'), name: v('name'), usual: v('usual') === '' ? 1 : Number(v('usual')), unit: v('unit'), price: v('price') === '' ? 60 : Number(v('price')) };
+    return { place: v('place'), name: v('name'), usual: v('usual') === '' ? 1 : Number(v('usual')), unit: v('unit'), price: v('price') === '' ? 60 : Number(v('price')), whatsapp: v('whatsapp') };
   });
   for (const row of $('homeRows').children) row.classList.remove('bad');
   const r = await api('/api/homes', { homes: rows }, { allowError: true });
@@ -823,7 +847,7 @@ async function keepScreenOn() {
 // ---------- onboarding tour for judges (skippable, shown once, reopened from the header) ----------
 const TOUR = [
   { title: 'Welcome to Doodh Hisaab',
-    text: 'A doorstep milkman keeps his whole customer ledger by voice. A change said at the door is saved, read back in his ear and sent to the family. This one-minute tour shows what is on this screen. Skip it any time.' },
+    text: 'A doorstep milkman keeps his whole customer ledger by voice. A change said at the door is saved and read back in his ear. At home he checks the day\'s messages and sends each family theirs on WhatsApp with one tap. This one-minute tour shows what is on this screen. Skip it any time.' },
   { sel: '#status', title: "What's running",
     text: "These show the voice services. With no API keys, the browser's own speech-to-text and the built-in parser run the whole flow; keys only add Sarvam and OpenAI. \"Ledger: yours only\" means your test entries are private to you." },
   { sel: '.talk-card', title: 'Speak',
@@ -834,12 +858,12 @@ const TOUR = [
     text: 'Open this to see how a sentence was read: home, amount, dates, and why it asked a question. Rules do this with no AI, so the same words always give the same result. With a key, an AI fallback only rewrites sentences the rules can\'t read, and always asks "Sahi hai?" first.' },
   { sel: '#route', card: true, title: "Today's route",
     text: "Every home with today's and tomorrow's quantity. An entry changes it at once; \"band\" means no milk that day." },
-  { sel: '#outbox', card: true, title: 'Family WhatsApp (simulated)',
-    text: 'Each change goes to the family after a 30-second undo window. Tap "galat" as the family: the milkman hears it on his next press and fixes it by voice.' },
+  { sel: '#toSend', card: true, title: 'To send on WhatsApp',
+    text: 'Nothing reaches a family by itself. Each home that changed gets one short message here. Speech-to-text can mishear, so when he gets home he reads them, fixes anything wrong by voice ("galat", or the corrected entry), then taps "Send on WhatsApp": WhatsApp opens with the text filled in. No Business API and no per-message cost. "Mark not sent" undoes a slip.' },
   { sel: '#bill', card: true, title: 'Month bill',
-    text: 'A day-by-day bill for each home. Say "Mahine ka bill banao", then "haan", to send every family theirs.' },
+    text: 'A day-by-day bill for each home. Say "Mahine ka bill banao", then "haan": one bill per home goes on the "To send" list, and he sends each with one tap.' },
   { sel: '#reset', title: 'Start fresh any time',
-    text: "Reset demo clears your test entries. The date is fixed at 28 Nov 2026 so the sample month is the same for everyone. \"Open the milkman's simple view\" at the bottom shows the Hindi screen he uses: just the button." },
+    text: "Reset demo clears your test entries. The date is fixed at 28 Nov 2026 so the sample month is the same for everyone. \"Open the milkman's simple view\" at the bottom shows the Hindi screen he uses: the button, and \"संदेश भेजें\" for the messages to send." },
 ];
 
 function tourSeen() {

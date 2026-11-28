@@ -100,7 +100,7 @@ export function createApp(config = loadConfig(), { persist = true } = {}) {
       now,
       custom: Boolean(state.customRows),
       homes: state.homes.map((h) => ({
-        id: h.id, label: h.label, name: h.name, spoken: h.spoken.roman, unit: h.unit, usual: h.usual,
+        id: h.id, label: h.label, name: h.name, spoken: h.spoken.roman, hi: h.spoken.deva, unit: h.unit, usual: h.usual,
         price: h.price, priceUnit: h.priceUnit, packetLiters: h.packetLiters ?? null,
       })),
       sheet: daySheet(state, today),
