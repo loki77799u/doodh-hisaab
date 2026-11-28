@@ -28,7 +28,7 @@ Still unverified: a live mic in a real Chrome window, and the hi-IN voice on oth
 
 - **Stack:** Node 24 + Express 5 on the server. Plain HTML, CSS and JS modules in the browser, with no build step. Node's built-in test runner. One runtime dependency (Express).
 - **The core is a deterministic Hinglish parser in code** (`core/`). AI is optional at both ends: speech-to-text (Sarvam → OpenAI → browser Web Speech) and a last-resort LLM rephrase that runs only when the parser fails and a key is set.
-- **One core flow, end to end, with zero keys:** push-to-talk → parse → spoken read-back or a question → undo → simulated family WhatsApp → morning list → month bill.
+- **One core flow, end to end, with zero keys:** push-to-talk → parse → spoken read-back or a question → undo → the "To send" list (he checks it at home, then sends each family its WhatsApp with one tap) → morning list → month bill.
 - **The server holds all state:** in memory, plus a JSON snapshot. The seed loads on first start.
 - **The demo date is pinned to 28 Nov 2026 by default**, so judges see the same state as the video. It can be changed on screen or set to the real IST date.
 
@@ -39,11 +39,21 @@ Still unverified: a live mic in a real Chrome window, and the hi-IN voice on oth
 ## 1. The one core flow (what the judges must see work)
 
 1. Before the route: *"Aaj kaun band hai?"* → *"Aaj teen ghar band: Gupta ji B-wing, B-204, Flat 9. Kul saadhe nau liter."*
-2. At a door: *"Flat 12, aaj do liter"* → *"Flat 12, aaj do liter. Likh liya."*, and a family WhatsApp message is queued for 30 seconds.
+2. At a door: *"Flat 12, aaj do liter"* → *"Flat 12, aaj do liter. Likh liya."*, and the family's message goes on the **To send** list. Nothing is sent by itself.
 3. When the app isn't sure: *"Gupta ji, kal se teen din band"* → *"Kaunse Gupta ji: B-wing ya 7 number?"* → *"B-wing wale"* → saved.
-4. A mistake: *"galat"* → *"Pichhli entry hata di."*, and the queued message is dropped.
-5. The family taps **galat** in the simulated outbox. On his next press, the app first says *"Flat 12 ne aaj ki entry galat batayi."* He fixes it by voice.
-6. Month end: *"Mahine ka bill banao"* → *"Das ghar ke bill taiyaar, kul 20,962 rupaye. Bhej doon?"* → *"haan"* → day-by-day bills go to the outbox.
+4. A mistake: *"galat"* → *"Pichhli entry hata di."*, and it drops out of the unsent message.
+5. At home: he opens the To send list (one message per home that changed, e.g. *"Namaste Sharma ji. Flat 12, 28 Nov: 2 liter. Galat ho to reply kijiye. — Doodh Hisaab"*), fixes anything misheard by voice ("galat", or the corrected entry), then taps **Send on WhatsApp** for each. If an entry he already sent turns out wrong, "galat" puts a correction on the list.
+6. Month end: *"Mahine ka bill banao"* → *"Das ghar ke bill, kul 20,962 rupaye. Bhejne ke liye taiyaar karun?"* → *"haan"* → one day-by-day bill per home on the To send list, each sent with one tap.
+
+### 1.1 Decided 29 Nov: he sends WhatsApp himself (no Business API)
+
+Speech-to-text can mishear; the milkman remembers what was said at the door. So the app never messages a family by itself. He reviews the day's changes when he gets home, fixes anything wrong by voice, and only then taps to send. Each "Send on WhatsApp" button is a click-to-chat link, `https://wa.me/<91XXXXXXXXXX>?text=<message>` (or `https://wa.me/?text=…` for a home with no number, which opens WhatsApp's contact picker). WhatsApp opens with the text filled in and he presses send.
+
+- **Why:** nothing wrong reaches a family; manual is better than automatic here, and it costs nothing (no WhatsApp Business API, no per-message fee, no business account, which he doesn't have).
+- **One message per home** that changed since its last send, in the Hinglish style, ending "— Doodh Hisaab". A sent entry that he later undoes adds a correction to that home's next message. "Mark not sent" undoes a slip.
+- **Numbers:** an optional WhatsApp number per home in Edit homes, accepted as typed ("98765 43210", "+91-98765-43210", "098765…"), stored as 91XXXXXXXXXX, rejected with a row error if it isn't a 10-digit Indian mobile, never logged.
+- **Families reply to him on WhatsApp directly**, so the simulated family sahi/galat buttons, the next-press alert, the 30-second undo-window auto-send, "Send now" and `UNDO_WINDOW_SEC` were removed.
+- **The official WhatsApp Business API** (automatic sending, delivery receipts, template approval, per-message cost) stays a Round 3 option.
 
 All of this works from the mic, the typed text box or the one-tap test chips, with no `.env` and no keys.
 
@@ -108,7 +118,7 @@ services:
 │  └ server mode: mic → 16 kHz WAV ───┼── audio ───▶│ POST /api/stt ─▶ Sarvam ─▶ OpenAI ─▶ 502  │
 │ Text box / test chips ──────────────┼── text ────▶│          │ text                          │
 │ speechSynthesis hi-IN ◀─────────────┼── reply ────│ core/: normalize → parse → match → dialog│
-│ Banners · homes · outbox · bill ◀───┼── state ────│        → ledger → replies                │
+│ Banners · homes · to send · bill ◀──┼── state ────│        → ledger → replies                │
 └─────────────────────────────────────┘             │ LLM rephrase (only if parse = unknown    │
                                                     │   and a key is set) → parse again        │
                                                     │ store: memory + data/state.json + seed   │
@@ -138,7 +148,8 @@ milk-ledger/
 │   ├── dates.js          # IST today, the "kal" rule, ranges
 │   ├── match.js          # fuzzy home matching, confidence gap, n-best
 │   ├── parser.js         # utterance (+ alternatives) → ParseResult
-│   ├── dialog.js         # pending questions, undo window, alerts, guards
+│   ├── dialog.js         # pending questions, undo, guards, bill confirmation
+│   ├── whatsapp.js       # To send list: one message per home, corrections, wa.me links, numbers
 │   ├── ledger.js         # events → quantity per home per day (replay)
 │   ├── bill.js           # month bill, day-by-day, WhatsApp text
 │   ├── replies.js        # Roman + Devanagari templates
@@ -155,7 +166,7 @@ milk-ledger/
 ├── public/
 │   ├── index.html
 │   ├── styles.css
-│   ├── app.js            # render state, chips, text box, outbox, bill
+│   ├── app.js            # render state, chips, text box, To send list, bill
 │   ├── voice.js          # push-to-talk, Web Speech, recorder, beeps, no-audio check, banners
 │   └── speak.js          # speechSynthesis hi-IN with fallbacks
 └── test/
@@ -175,11 +186,12 @@ Estimated size: core about 1,200 lines, server about 350, front end about 600, t
 |---|---|
 | `GET /api/health` | `{ok:true}` |
 | `GET /api/status` | `{stt:{sarvam,openai}, llm:{openai}, demoDate, version}`. The values are only `"ready"`, `"key not set"` or `"error: <short reason>"`. |
-| `GET /api/state` | Homes, today's quantities, recent events, outbox, pending items, alerts |
+| `GET /api/state` | Homes, today's quantities, recent events, the To send list (`toSend`, each with its wa.me `link` and `sig`), recently sent (`sent`), pending items |
 | `POST /api/utterance` | `{text, alternatives?, confidence?, source:"voice"\|"text"\|"chip"}` → `{parse, reply:{roman, deva}, state}` |
 | `POST /api/stt` | 16 kHz mono WAV (≤ 1 MB) → `{text, provider}` · `503 {error:"no_server_stt", sarvam:"key not set", openai:"key not set"}` · `502 {error:"stt_failed", tried:[…]}` |
-| `POST /api/outbox/:id/reply` | `{reply:"sahi"\|"galat"}` (the simulated family) |
-| `POST /api/outbox/:id/send-now` | Skip the undo wait (handy in the demo) |
+| `POST /api/send/mark` | `{key, sig}`: he tapped "Send on WhatsApp". Marks that message sent. `409 changed` if the text changed since (another phone added an entry) |
+| `POST /api/send/unmark` | `{id}`: "Mark not sent", the message goes back on the list |
+| `GET /api/homes` · `POST /api/homes` | His own homes (rows with an optional `whatsapp` number); `{homes:null}` goes back to the demo homes |
 | `POST /api/demo/reset` · `POST /api/demo/date` | Reseed · set the demo date (`"real"` = today in IST) |
 | `GET /api/log` | Utterance log as JSON (text only, no audio), used to turn real milkman phrases into test fixtures |
 
@@ -187,12 +199,17 @@ Estimated size: core about 1,200 lines, server about 350, front end about 600, t
 
 ```
 Home    { id, label, name, qualifier?, callBy, usual, unit:'liter'|'packet', packetLiters?,
-          price, priceUnit:'liter'|'packet', aliases[], phone (fake) }
+          price, priceUnit:'liter'|'packet', aliases[], whatsapp: '91XXXXXXXXXX'|null }
 Event   { id, homeId, mode:'set'|'add'|'skip'|'resume', liters?, from, to|null,
-          createdAt, source, transcript, undoneAt?, family?:'sahi'|'galat' }
-Message { id, homeId, eventId?, kind:'change'|'correction'|'bill', text, sendAt,
-          status:'queued'|'sent'|'dropped', familyReply? }
-Dialog  { pending?: {kind, draft, options, attempts}, lastEventId?, alerts[], parked[] }
+          createdAt, source, transcript, undoneAt?, sentIn?, correctionSentIn? }
+Bill    { homeId, upTo, sentIn? }                  // prepared on "haan", sent by him
+Sent    { id, key, kind:'change'|'correction'|'bill', homeId, text, sentAt, eventIds[], correctionIds[] }
+Dialog  { pending?: {kind, draft, options, attempts}, lastEventId?, parked[] }
+```
+
+The **To send** list is not stored: it is worked out from the ledger each time (`core/whatsapp.js`). A home's change message holds its entries that are not undone and not yet sent (an entry replaced by a later set or "band" for the same days is left out), plus a correction for any entry that was sent and then undone. Marking a message sent stamps its entries with `sentIn`; "Mark not sent" clears the stamps.
+
+```
 ```
 
 **Ledger replay** (quantity for a home on a date): start from `home.usual`, then apply every event that covers that date and hasn't been undone, in creation order:
@@ -348,7 +365,7 @@ A home's score is the highest evidence score, plus or minus the adjustments.
 - **Ask** if the top score is ≥ 0.5 but the gap fails. With two candidates: "Flat 12 ya 21?" With same-name homes, use their qualifiers: "Kaunse Gupta ji: B-wing ya 7 number?" With one candidate: "Flat 12? Haan ya nahi?"
 - **Unknown home** if the top score is < 0.5: "Flat 13 list mein nahi hai." Nothing is saved.
 
-**Twin rule (voice only):** if the matched home has a confusable twin (digits transposed) and the STT confidence is below **0.7**, ask "Flat 12 ya 21?" even when the text matched exactly. Chrome often returns only one alternative, so this rule is what catches "12" vs "21" in street noise. Server STT gives no confidence score, so the rule doesn't apply there. The family's same-day WhatsApp message is the safety net in that case. Every threshold lives in one config object, to be tuned after the milkman test.
+**Twin rule (voice only):** if the matched home has a confusable twin (digits transposed) and the STT confidence is below **0.7**, ask "Flat 12 ya 21?" even when the text matched exactly. Chrome often returns only one alternative, so this rule is what catches "12" vs "21" in street noise. Server STT gives no confidence score, so the rule doesn't apply there. His evening check of the To send list, before anything reaches the family, is the safety net in that case. Every threshold lives in one config object, to be tuned after the milkman test.
 
 **Checks built into the tests:**
 - "Sharma ji" must not ask about Verma ji (Jaro-Winkler ≈ 0.82, which is below the near-match tier).
@@ -455,17 +472,21 @@ Test clock: **demo date 2026-11-28 (Saturday)**, with the seed state from §7. T
 
 ### 5.12 Dialog fixtures (`test/fixtures/dialogs.jsonl`)
 
+D04, D06, D07 and D09 changed on 29 Nov for the To send list; D17–D18 are new. `mark_sent` is the milkman tapping "Send on WhatsApp". D11–D16 (review #1 regressions) are in the file.
+
 ```jsonl
-{"id":"D01","steps":[{"say":"Gupta ji, kal se teen din band","reply":"Kaunse Gupta ji: B-wing ya 7 number?"},{"say":"B-wing wale","reply":"Gupta ji B-wing, kal se teen din band.","saved":{"home":"b-102","mode":"skip","from":"2026-11-29","to":"2026-12-01"}}]}
-{"id":"D02","steps":[{"say":"Flat 12 kal dedh liter","reply":"Aane wala kal ya beeta hua kal?"},{"say":"aane wala","reply":"Flat 12, kal dedh liter. Likh liya.","saved":{"home":"flat-12","mode":"set","liters":1.5,"from":"2026-11-29","to":"2026-11-29"}}]}
-{"id":"D03","steps":[{"say":"Flat 21 das liter","reply":"Das liter? Pakka?"},{"say":"nahi, do liter","reply":"Flat 21, aaj do liter. Likh liya.","saved":{"home":"flat-21","mode":"set","liters":2}}]}
-{"id":"D04","steps":[{"say":"Flat 12, aaj do liter","reply":"Flat 12, aaj do liter. Likh liya.","outbox":"queued"},{"say":"galat","reply":"Pichhli entry hata di.","undone":true,"outbox":"dropped"}]}
-{"id":"D05","steps":[{"say":"Gupta ji aaj band","reply":"Kaunse Gupta ji: B-wing ya 7 number?"},{"say":"pata nahi","reply":"Phir se boliye: B-wing ya 7 number?"},{"say":"hmm","reply":"Theek hai, baad mein poochhunga.","pending":1}]}
-{"id":"D06","steps":[{"say":"Mahine ka bill banao","reply":"Das ghar ke bill taiyaar, kul 20,962 rupaye. Bhej doon?"},{"say":"haan","reply":"Das ghar ko bill bhej diya.","outboxBills":10}]}
-{"id":"D07","steps":[{"say":"Flat 12, aaj do liter"},{"event":"send_now"},{"event":"family_reply","home":"flat-12","reply":"galat"},{"press":true,"alert":"Flat 12 ne aaj ki entry galat batayi."},{"say":"Flat 12 aaj ek liter","reply":"Flat 12, aaj ek liter. Likh liya."}]}
-{"id":"D08","steps":[{"say":"Flat 9 phir se chalu","reply":"Flat 9, aaj se chalu. Likh liya."},{"say":"Flat 9 phir se chalu","reply":"Flat 9 pehle se chalu hai."}]}
-{"id":"D09","steps":[{"say":"Flat 12, aaj do liter"},{"wait":31},{"say":"galat","reply":"Pichhli entry hata di. Family ko bata diya.","outbox":"correction"}]}
-{"id":"D10","steps":[{"say":"Gupta ji aaj band","reply":"Kaunse Gupta ji: B-wing ya 7 number?"},{"say":"Flat 12 aaj do liter","reply":"Flat 12, aaj do liter. Likh liya.","pending":1}]}
+{"id": "D01", "steps": [{"say": "Gupta ji, kal se teen din band", "reply": "Kaunse Gupta ji: B-wing ya 7 number?"}, {"say": "B-wing wale", "reply": "Gupta ji B-wing, kal se teen din band.", "saved": {"home": "b-102", "mode": "skip", "from": "2026-11-29", "to": "2026-12-01"}}]}
+{"id": "D02", "steps": [{"say": "Flat 12 kal dedh liter", "reply": "Aane wala kal ya beeta hua kal?"}, {"say": "aane wala", "reply": "Flat 12, kal dedh liter. Likh liya.", "saved": {"home": "flat-12", "mode": "set", "liters": 1.5, "from": "2026-11-29", "to": "2026-11-29"}}]}
+{"id": "D03", "steps": [{"say": "Flat 21 das liter", "reply": "Das liter? Pakka?"}, {"say": "nahi, do liter", "reply": "Flat 21, aaj do liter. Likh liya.", "saved": {"home": "flat-21", "mode": "set", "liters": 2}}]}
+{"id": "D04", "steps": [{"say": "Flat 12, aaj do liter", "reply": "Flat 12, aaj do liter. Likh liya.", "toSend": {"flat-12": "Namaste Sharma ji. Flat 12, 28 Nov: 2 liter. Galat ho to reply kijiye. — Doodh Hisaab"}}, {"say": "galat", "reply": "Pichhli entry hata di.", "undone": true, "toSend": {"flat-12": null}}]}
+{"id": "D05", "steps": [{"say": "Gupta ji aaj band", "reply": "Kaunse Gupta ji: B-wing ya 7 number?"}, {"say": "pata nahi", "reply": "Phir se boliye: B-wing ya 7 number?"}, {"say": "hmm", "reply": "Theek hai, baad mein poochhunga.", "pending": 1}]}
+{"id": "D06", "steps": [{"say": "Mahine ka bill banao", "reply": "Das ghar ke bill, kul 20,962 rupaye. Bhejne ke liye taiyaar karun?"}, {"say": "haan", "reply": "Das bill bhejne ki list mein.", "toSendBills": 10}, {"event": "mark_sent", "key": "bill.flat-12"}, {"say": "Mahine ka bill banao"}, {"say": "haan", "reply": "Nau bill bhejne ki list mein.", "toSendBills": 9}]}
+{"id": "D07", "steps": [{"say": "Flat 12, aaj do liter"}, {"event": "mark_sent", "key": "change.flat-12", "toSend": {"flat-12": null}}, {"say": "galat", "reply": "Pichhli entry hata di. Sudhaar bhejiye.", "undone": true, "toSend": {"flat-12": "Namaste Sharma ji. Flat 12, sudhaar: 28 Nov wala pichhla sandesh galat tha. Sahi: 1 liter. Galat ho to reply kijiye. — Doodh Hisaab"}}]}
+{"id": "D08", "steps": [{"say": "Flat 9 phir se chalu", "reply": "Flat 9, aaj se chalu. Likh liya."}, {"say": "Flat 9 phir se chalu", "reply": "Flat 9 pehle se chalu hai."}]}
+{"id": "D09", "steps": [{"say": "Flat 12, aaj do liter"}, {"event": "mark_sent", "key": "change.flat-12"}, {"say": "galat"}, {"say": "Flat 12 aaj ek liter", "reply": "Flat 12, aaj ek liter. Likh liya.", "toSend": {"flat-12": "Namaste Sharma ji. Flat 12, sudhaar: 28 Nov wala pichhla sandesh galat tha. 28 Nov: 1 liter. Galat ho to reply kijiye. — Doodh Hisaab"}}]}
+{"id": "D10", "steps": [{"say": "Gupta ji aaj band", "reply": "Kaunse Gupta ji: B-wing ya 7 number?"}, {"say": "Flat 12 aaj do liter", "reply": "Flat 12, aaj do liter. Likh liya.", "pending": 1}]}
+{"id": "D17", "steps": [{"say": "Flat 12, aaj do liter"}, {"say": "Flat 12, kal se teen din band", "toSend": {"flat-12": "Namaste Sharma ji. Flat 12, 28 Nov: 2 liter. 29 Nov se 1 Dec tak doodh band. Galat ho to reply kijiye. — Doodh Hisaab"}}, {"say": "Verma ji, aadha liter extra", "toSend": {"flat-3": "Namaste Verma ji. Flat 3, 28 Nov: 0.5 liter extra (kul 1.5 liter). Galat ho to reply kijiye. — Doodh Hisaab"}}]}
+{"id": "D18", "steps": [{"say": "Flat 12, aaj do liter"}, {"say": "Flat 12, aaj teen liter", "toSend": {"flat-12": "Namaste Sharma ji. Flat 12, 28 Nov: 3 liter. Galat ho to reply kijiye. — Doodh Hisaab"}}, {"event": "mark_sent", "key": "change.flat-12"}, {"say": "Flat 12, aaj dedh liter", "toSend": {"flat-12": "Namaste Sharma ji. Flat 12, 28 Nov: 1.5 liter. Galat ho to reply kijiye. — Doodh Hisaab"}}]}
 ```
 
 **Ledger and bill fixtures** (seed, bill from 1 Nov to the demo date, 28 Nov):
@@ -491,11 +512,10 @@ Test clock: **demo date 2026-11-28 (Saturday)**, with the seed state from §7. T
                  │ INSECURE_PAGE · MIC_DENIED · NO_MIC · NO_AUDIO_HEARD         │
                  │ NO_BROWSER_STT · STT_NETWORK · SERVER_STT_FAILED · SLOW      │
                  └──────────────────────────────────────────────────────────────┘
- IDLE ─press (button/Space)─▶ ALERT? ─▶ LISTENING ─release or 8 s─▶ TRANSCRIBING ─▶ THINKING ─▶ SPEAKING
-  ▲     (cancels any TTS)   (speaks an   high beep,     low beep      (server mode     "Samajh       read-back
-  │                          unread      visible 8 s                  only)            raha hoon…")    │
-  │                          galat alert countdown                                                     │
-  │                          first)                                                                    │
+ IDLE ─press (button/Space)─▶ LISTENING ─release or 8 s─▶ TRANSCRIBING ─▶ THINKING ─▶ SPEAKING
+  ▲     (cancels any TTS)      high beep,     low beep      (server mode     "Samajh       read-back
+  │                            visible 8 s                  only)            raha hoon…")    │
+  │                            countdown                                                     │
   │◀────────────────────────────────────── reply was a statement ─────────────────────────────────────┤
   │                                                                                     reply was a question
   │◀── answered, or 2 misses → pending ── next press-to-talk (no auto-listen)     ◀──────────────┘
@@ -505,15 +525,14 @@ Test clock: **demo date 2026-11-28 (Saturday)**, with the seed state from §7. T
 ### 6.2 Server dialog
 
 ```
-READY ─ confident entry ─▶ SAVE ─▶ UNDO_WINDOW (30 s, WhatsApp queued) ─ timeout ─▶ SENT
-  │                                   └─ "galat" ─▶ UNDONE (message dropped)
-  │                                   after SENT, "galat" ─▶ UNDONE + correction message
+READY ─ confident entry ─▶ SAVE ─▶ on the To send list (nothing is sent by itself)
+  │                                   └─ "galat" ─▶ UNDONE (drops out of the unsent message)
+  │                                   he taps Send ─▶ SENT; then "galat" ─▶ UNDONE + correction on the list
   ├─ needs which_home | which_kal | confirm_large ─▶ AWAITING{kind, draft, attempts}
   │        good answer ─▶ SAVE · unclear ─▶ re-ask · unclear again ─▶ PENDING list
   │        new full entry ─▶ park the draft as pending, handle the new entry
   ├─ morning_list ─▶ speak the list (and show it)
-  ├─ month_bill ─▶ AWAITING{confirm_bill} ─ "haan" ─▶ one bill per home in the outbox
-  ├─ family taps galat ─▶ alert queued ─▶ spoken on the next press ─▶ he fixes it by voice (latest entry wins)
+  ├─ month_bill ─▶ AWAITING{confirm_bill} ─ "haan" ─▶ one bill per home on the To send list
   └─ unknown ─▶ LLM rephrase if a key is set ─▶ AWAITING{confirm_llm} · otherwise "Samjha nahi…"
 ```
 
@@ -561,7 +580,8 @@ page load → GET /api/status
 | Which kal | Aane wala kal ya beeta hua kal? | 7 |
 | Over 5 L | Das liter? Pakka? | 3 |
 | Unknown home | Flat 13 list mein nahi hai. | 6 |
-| Galat alert | Flat 12 ne aaj ki entry galat batayi. | 8 |
+| Undo after sending | Pichhli entry hata di. Sudhaar bhejiye. | 6 |
+| Bills prepared | Das bill bhejne ki list mein. | 5 |
 
 ### 6.6 Banners (each one gives a Hinglish line and an English line)
 
@@ -603,8 +623,8 @@ The homes are listed in route order. Names are generic, phone numbers are fake (
 | # | Chip | Shows |
 |---|---|---|
 | 1 | Aaj kaun band hai? | morning list (P35) |
-| 2 | Flat 12, aaj do liter | set + read-back + queued WhatsApp (P01) |
-| 3 | Galat | undo, message dropped (D04) |
+| 2 | Flat 12, aaj do liter | set + read-back + on the To send list (P01) |
+| 3 | Galat | undo, drops out of the unsent message (D04) |
 | 4 | Gupta ji, kal se teen din band | two Guptas → question (P26) |
 | 5 | B-wing wale | answer (D01) |
 | 6 | Flat 12 kal dedh liter | kal → question (P18) |
@@ -630,7 +650,7 @@ The homes are listed in route order. Names are generic, phone numbers are fake (
 - the chips
 - the text box
 - today's homes, with change and skip badges
-- the simulated WhatsApp outbox (countdown, sahi/galat, send now)
+- the To send list (one-tap Send on WhatsApp, Sent, Mark not sent); in the milkman's Hindi view, "संदेश भेजें (N)"
 - the month bill (day-by-day table per home)
 - the pending list
 - Reset demo
@@ -645,8 +665,8 @@ The homes are listed in route order. Names are generic, phone numbers are fake (
 - The deterministic parser (§5): Roman and Devanagari, number words, set/add/skip/resume and "kam", the kal rule, fuzzy matching with the confidence gap, the twin rule, n-best, the guards
 - Clarification questions (which home, which kal, over 5 L, bill confirmation); two misses go to the pending list
 - Spoken read-back of ≤ 8 words (hi-IN), with Roman and Devanagari on screen
-- Undo ("galat" or "cancel") with a 30-second window, and a correction message after the window
-- Simulated WhatsApp outbox with family sahi/galat buttons, and the galat alert on the next press
+- Undo ("galat" or "cancel"): an unsent entry drops out of its message; a sent one adds a correction
+- The To send list (29 Nov, replaces the simulated outbox): one message per home, sent by him with a wa.me link, Mark not sent, and an optional WhatsApp number per home
 - The morning "aaj kaun band hai" list
 - The month bill from the 1st to the demo date: day-by-day on screen, with runs of identical days compressed in the WhatsApp text
 - 10 seed homes with history, test chips, the text box, Reset, and the demo date control
@@ -667,7 +687,7 @@ The homes are listed in route order. Names are generic, phone numbers are fake (
 **Cut (per the build notes, plus Round 1 items outside the one flow):**
 - neckband Media Session button
 - IndexedDB offline queue and "network nahi hai" queueing
-- real WhatsApp sending, and parsing family replies beyond the buttons
+- automatic WhatsApp sending through the Business API (Round 3 option); families reply to him in WhatsApp itself
 - login and accounts, more than one milkman
 - analytics
 - saving noisy clips and replaying them at the end of the route
@@ -754,7 +774,7 @@ Note down: where he hesitates, words that were misheard, time per task, and his 
   > 1. Clone the repo at commit `<SHA>` into a temp folder. With no `.env`, run `docker compose up --build` and open http://localhost:3000. Confirm the main screen and the "key not set" items.
   > 2. Run `npm test`.
   > 3. Type every phrase from PLAN.md §5.11 into the text box and note any mismatch.
-  > 4. Hunt for: key leaks (files, git history, `public/`, API responses, logs); date bugs at 05:00 IST; the port binding; body limits; transcript text rendered as HTML; races in the undo window and outbox timer; unhandled promise errors; what happens when Sarvam or OpenAI time out.
+  > 4. Hunt for: key leaks (files, git history, `public/`, API responses, logs); date bugs at 05:00 IST; the port binding; body limits; transcript text rendered as HTML; races in the To send list (a tap while another phone adds an entry, Mark not sent), wa.me link encoding, WhatsApp numbers never logged; unhandled promise errors; what happens when Sarvam or OpenAI time out.
   > 5. Write findings as R-01, R-02… with severity (blocker / major / minor), `file:line`, steps to reproduce and a suggested fix. Never paste key values.
 - **Fix tracking:** the coding agent commits fixes as `fix(R-03): …` and keeps the status table in §10.4. It never edits `REVIEW.md`.
 
@@ -788,7 +808,7 @@ Review #1 (reviewed at `25b96c2`, 27 Nov). Regression tests are tagged with the 
 | R-08 | Major | Overlapping presses, chip taps and replies | Fixed; check in the live Chrome test | `873e009` | manual |
 | R-09 | Major | "kam" down to zero said "0 liter" | Fixed | `ce84149` | P49–P50, ledger test |
 | R-10 | Minor | "a 2 extra" read as wing A-2 | Fixed | `acc615f` | P51–P53 |
-| R-11 | Minor | Family sahi/galat buttons shown while the message was still queued | Fixed | `da3c1c6` | manual |
+| R-11 | Minor | Family sahi/galat buttons shown while the message was still queued | Fixed; the buttons were removed on 29 Nov (manual WhatsApp) | `da3c1c6` | manual |
 | R-12 | Minor | Test-count drift, `pendingView` null for bill/AI questions, dead code | Fixed | `5157b1f` | api test |
 
 Found while fixing, not in the review: "Gupta ji B-102 aaj band" asked "Kaunse Gupta ji?" even though the number names B-102, because the second Gupta's name score (0.9) broke the confidence gap. **Fixed 29 Nov:** when some home's number matches what was said, a home whose number is unrelated keeps only half its name score. A related number (12 ↔ 21) still asks. Tests P54–P58.
@@ -808,8 +828,8 @@ Planned pages:
 1. **Title:** a milk ledger the doodhwala runs by voice
 2. **The insight**, in the milkman's own words (from 28 Nov)
 3. **Problem:** changes arrive at the door, memory or a paper card, disputes at month end
-4. **Why voice:** wet hands, can and measure, no counter. Voice for input and trust (read-back in his ear), text for records (family WhatsApp, the bill).
-5. **Solution:** the one flow from §1
+4. **Why voice:** wet hands, can and measure, no counter. Voice for input and trust (read-back in his ear), text for records (the family's WhatsApp message, which he checks and sends himself; the bill).
+5. **Solution:** the one flow from §1: he speaks at the door, reviews at home, then sends each family its message with one tap (§1.1)
 6. **Proven → Better → New**
 7. **What's built:** zero-key deterministic parser, number of test phrases, what the demo shows
 8. **User test results:** what he did unaided, where he got stuck, what we changed
@@ -817,19 +837,20 @@ Planned pages:
 10. **Dependencies, costs, risks and what happens if they fail:**
     - Sarvam (main STT), OpenAI (backup STT and the LLM rephrase)
     - Web Speech (needs Chrome and Google's servers), browser TTS voices
-    - future WhatsApp Business API (per-message cost, template approval), hosting
+    - WhatsApp: click-to-chat links (`wa.me`), so **no WhatsApp API cost**, no business account; he sends each message himself. The official Business API (per-message cost, template approval) is a Round 3 option only.
+    - hosting
     - Fallback in every case: the parser runs with no AI at all
     - Prices are checked on the providers' official pages on 29 Nov, never guessed.
-11. **Defensibility:** the domain grammar and error recovery, and the two-sided trust loop with families
+11. **Defensibility:** the domain grammar and error recovery, and the two-sided trust loop with families (he checks before sending, so nothing wrong reaches a family; they reply to him directly)
 12. **Go-to-market:** the first 10 milkmen (starting from the one we met and his network), the WhatsApp footer loop, a pricing hypothesis
 13. **Pilot and metrics** (Round 1): disputes down ≥ 50%, galat replies < 5%, billing < 15 minutes, 7 of 10 still using it daily at week 8
 14. **Think Big: one voice ledger engine, every doorstep route.** Milk is the first vertical, not the only one. Any daily or recurring doorstep delivery has the same shape: a route of homes, a usual quantity, changes said at the door, and a month-end bill. The same engine covers:
     - **Water cans** (20 L jars): "B-204 do can extra", "Flat 9 is hafte band". Unit: can; a deposit per jar.
     - **Newspapers:** "Flat 12 kal se Hindustan Times bhi", "Gupta ji 10 din bahar hain". Unit: copy; titles per home; monthly bill minus the days off.
     - **Tiffin / dabba:** "Mehta ji aaj lunch nahi, sirf dinner". Unit: meal; lunch or dinner slots; per-meal price.
-    - **What carries over unchanged:** home matching with the confidence gap, the "kal" rule, skip / resume / extra / kam, read-back, undo, the family WhatsApp loop, the day-by-day bill. **What changes per vertical:** the unit words, the price rule and a few product names in the lexicon. That is a data file, not new code.
+    - **What carries over unchanged:** home matching with the confidence gap, the "kal" rule, skip / resume / extra / kam, read-back, undo, the check-then-send WhatsApp loop, the day-by-day bill. **What changes per vertical:** the unit words, the price rule and a few product names in the lexicon. That is a data file, not new code.
     - Market sizes for these verticals are hypotheses until sourced; say so on the page.
-15. **Round 3 roadmap:** neckband button, offline queue, real WhatsApp, voice setup, regional languages, the first non-milk vertical. Built by voice with Wispr Flow. Links: the live link, the repo, the video.
+15. **Round 3 roadmap:** neckband button, offline queue, optional automatic sending through the WhatsApp Business API, voice setup, regional languages, the first non-milk vertical. Built by voice with Wispr Flow. Links: the live link, the repo, the video.
 
 Don't cite "Vobiz", and remember the transcript renders Sarvam as "server".
 
@@ -839,13 +860,13 @@ Don't cite "Vobiz", and remember the transcript renders Sarvam as "server".
 | 0:00–0:12 | The problem in one line (milkman clip only with consent) |
 | 0:12–0:25 | Terminal `docker compose up` → localhost:3000 → status strip shows "key not set" |
 | 0:25–0:40 | Hold Space: "Aaj kaun band hai?" → spoken list |
-| 0:40–0:55 | "Flat 12, aaj do liter" → read-back, message queued |
+| 0:40–0:55 | "Flat 12, aaj do liter" → read-back, message on the To send list |
 | 0:55–1:15 | "Gupta ji, kal se teen din band" → question → "B-wing wale" |
-| 1:15–1:25 | "galat" → undone, message dropped |
+| 1:15–1:25 | "galat" → undone, drops out of the message |
 | 1:25–1:40 | "Flat 12 kal dedh liter" → kal question → "aane wala" |
 | 1:40–1:55 | Devanagari chip, then the noisy chip → "Flat 12 ya 21?" |
-| 1:55–2:15 | Family taps galat → next press plays the alert → fixed by voice |
-| 2:15–2:35 | "Mahine ka bill banao" → "haan" → day-by-day bill |
+| 1:55–2:15 | At home: "संदेश भेजें" → reads the messages → taps "WhatsApp पर भेजें" → WhatsApp opens with the text filled in |
+| 2:15–2:35 | "Mahine ka bill banao" → "haan" → one bill per home on the list, sent with one tap |
 | 2:35–2:50 | Real milkman test: result and one quote |
 | 2:50–3:00 | Close: works with zero keys, repo link |
 
