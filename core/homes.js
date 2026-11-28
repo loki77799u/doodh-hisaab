@@ -2,6 +2,7 @@
 // seed uses (number, names, spoken form, qualifier for two homes with one name, unit, price).
 import { tokenize, normalizeText, foldName } from './normalize.js';
 import { capitalize } from './numbers.js';
+import { normalizeIndianMobile, formatIndianMobile } from './whatsapp.js';
 
 export const MAX_HOMES = 60;
 const HONORIFICS = new Set(['ji', 'jee', 'sahab', 'saheb', 'sahib', 'madam', 'madame', 'aunty', 'auntie', 'uncle',
@@ -45,7 +46,7 @@ function spokenDeva(label, number) {
 const isQuarter = (n) => Number.isFinite(n) && Math.abs(n * 4 - Math.round(n * 4)) < 1e-9;
 
 /**
- * Validates the owner's rows and builds home objects. A row: {place, name, usual, unit, price}.
+ * Validates the owner's rows and builds home objects. A row: {place, name, usual, unit, price, whatsapp?}.
  * Returns {homes, rows} or {error, row} (row is 1-based, for the form).
  */
 export function buildHomes(input) {
@@ -57,6 +58,7 @@ export function buildHomes(input) {
       usual: Number(r?.usual ?? 1),
       unit: r?.unit === 'packet' ? 'packet' : 'liter',
       price: Number(r?.price ?? 60),
+      whatsapp: String(r?.whatsapp ?? '').trim().slice(0, 24),
     }))
     .filter((r) => r.place || r.name);
   if (!rows.length) return { error: 'Add at least one home.' };
@@ -78,6 +80,12 @@ export function buildHomes(input) {
     if (!Number.isFinite(r.price) || r.price < 1 || r.price > 1000) {
       return { error: `Home ${row}: the price must be ₹1–1000.`, row };
     }
+    // Optional. Stored as 91XXXXXXXXXX; the error never repeats the number.
+    const wa = normalizeIndianMobile(r.whatsapp);
+    if (wa.error) {
+      return { error: `Home ${row}: the WhatsApp number must be a 10-digit Indian mobile, like 98765 43210 (or leave it empty).`, row };
+    }
+    r.whatsapp = wa.number ?? '';
     if (number) {
       const key = `${number.wing ?? ''}-${number.num}`;
       if (seen.has(key)) return { error: `Homes ${seen.get(key)} and ${row} have the same number.`, row };
@@ -102,7 +110,7 @@ export function buildHomes(input) {
       packetLiters: r.unit === 'packet' ? 0.5 : undefined,
       price: r.price,
       priceUnit: r.unit,
-      phone: null,
+      whatsapp: wa.number,
       route: row,
     });
   }
@@ -134,5 +142,6 @@ export function homesToRows(homes) {
     usual: h.unit === 'packet' ? h.usual / (h.packetLiters ?? 0.5) : h.usual,
     unit: h.unit,
     price: h.price,
+    whatsapp: formatIndianMobile(h.whatsapp),
   }));
 }

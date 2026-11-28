@@ -34,7 +34,7 @@ export function monthBills(state, today) {
   return { from, to: today, bills, total: bills.reduce((s, b) => s + b.amount, 0) };
 }
 
-/** WhatsApp text: runs of identical days are compressed ("1–14 Nov: 1 L roz"). */
+/** The bill's WhatsApp text: runs of identical days are compressed ("1–14 Nov: 1 L roz"). */
 export function billMessage(home, bill) {
   const lines = [];
   let run = null;
@@ -60,6 +60,6 @@ export function billMessage(home, bill) {
     `Namaste ${home.name}. ${home.label} ka bill, ${shortDate(bill.from).roman}–${shortDate(bill.to).roman}:`,
     ...lines,
     `Kul ${unitText(home, bill.totalLiters)} × ${rate} = ₹${rupees(bill.amount)}`,
-    'Galat ho to \'galat\' likhiye. — Doodh Hisaab',
+    'Galat ho to reply kijiye. — Doodh Hisaab',
   ].join('\n');
 }

@@ -34,7 +34,7 @@
 {"id":"P34","in":"गलत","expect":{"intent":"undo"}}
 {"id":"P35","in":"Aaj kaun band hai?","expect":{"intent":"morning_list"},"reply":"Aaj teen ghar band: Gupta ji B-wing, B-204, Flat 9. Kul saadhe nau liter."}
 {"id":"P36","in":"आज कौन कौन बंद है","expect":{"intent":"morning_list"}}
-{"id":"P37","in":"Mahine ka bill banao","expect":{"intent":"month_bill","needs":"confirm_bill"},"reply":"Das ghar ke bill taiyaar, kul 20,962 rupaye. Bhej doon?"}
+{"id":"P37","in":"Mahine ka bill banao","expect":{"intent":"month_bill","needs":"confirm_bill"},"reply":"Das ghar ke bill, kul 20,962 rupaye. Bhejne ke liye taiyaar karun?"}
 {"id":"P38","in":"Bhaiya kitne ka hai?","expect":{"intent":"unknown","problem":"not_understood"},"reply":"Samjha nahi. Aise boliye: Flat 12, aaj do liter."}
 {"id":"P39","in":"","expect":{"intent":"empty"},"reply":"Awaaz saaf nahi aayi. Mic paas rakhkar phir boliye."}
 {"id":"P40","in":"Flat 12","expect":{"intent":"entry","home":"flat-12","mode":null,"problem":"no_change"},"reply":"Flat 12: kya likhun? Jaise: aaj do liter."}

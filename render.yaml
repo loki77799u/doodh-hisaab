@@ -19,8 +19,6 @@ services:
         value: "300"
       - key: KEEP_AWAKE         # the server pings its own public URL every 10 min, so the free plan never sleeps
         value: "1"
-      - key: UNDO_WINDOW_SEC
-        value: "30"
       - key: SARVAM_API_KEY     # optional; entered in the Render dashboard, never in this file
         sync: false
       - key: OPENAI_API_KEY     # optional

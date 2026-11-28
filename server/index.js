@@ -6,7 +6,8 @@ import { createStore } from './store.js';
 import { createSessions, roomName } from './sessions.js';
 import { transcribe } from './stt/index.js';
 import { rewriteWithLlm } from './llm-fallback.js';
-import { handleUtterance, familyReply, takeAlert, sendNow, tickOutbox } from '../core/dialog.js';
+import { handleUtterance } from '../core/dialog.js';
+import { toSendRows, markSent, markNotSent, formatIndianMobile } from '../core/whatsapp.js';
 import { daySheet, morningList } from '../core/ledger.js';
 import { monthBills } from '../core/bill.js';
 import { addDays, todayIST } from '../core/dates.js';
@@ -76,9 +77,8 @@ export function createApp(config = loadConfig(), { persist = true } = {}) {
   // Behind a host's proxy every request comes from the proxy; without this all users share one
   // rate-limit bucket (R-07).
   app.set('trust proxy', config.trustProxy);
-  const undoWindowMs = config.undoWindowSec * 1000;
   const allowSpend = rateLimiter(30, 10 * 60 * 1000);
-  const ctx = (store, now = Date.now()) => ({ today: store.today(), now, undoWindowMs });
+  const ctx = (store, now = Date.now()) => ({ today: store.today(), now });
 
   // A cap on paid voice calls per IST day across all visitors, on top of the per-IP limit.
   let spend = { day: null, count: 0 };
@@ -93,13 +93,11 @@ export function createApp(config = loadConfig(), { persist = true } = {}) {
   function view(store, now = Date.now()) {
     const state = store.state;
     const today = store.today();
-    tickOutbox(state, now);
     const morning = morningList(state, today);
     return {
       today,
       demoDate: state.demoDate,
       now,
-      undoWindowSec: config.undoWindowSec,
       custom: Boolean(state.customRows),
       homes: state.homes.map((h) => ({
         id: h.id, label: h.label, name: h.name, spoken: h.spoken.roman, unit: h.unit, usual: h.usual,
@@ -109,9 +107,10 @@ export function createApp(config = loadConfig(), { persist = true } = {}) {
       tomorrow: daySheet(state, addDays(today, 1)),
       morning: { off: morning.off.map((h) => h.id), total: morning.total },
       events: state.events.filter((e) => e.source !== 'seed').slice(-25).reverse(),
-      outbox: state.outbox.slice(-40).reverse(),
+      // He sends these himself with one tap each (wa.me links); nothing is sent automatically.
+      toSend: toSendRows(state),
+      sent: (state.sent ?? []).slice(-20).reverse().map(({ id, kind, homeId, text, sentAt }) => ({ id, kind, homeId, text, sentAt })),
       pending: pendingView(state),
-      alerts: state.dialog.alerts.length,
       parked: state.dialog.parked.slice(-10).reverse(),
       billTotal: monthBills(state, today).total,
     };
@@ -145,7 +144,7 @@ export function createApp(config = loadConfig(), { persist = true } = {}) {
   });
 
   app.get('/api/status', (req, res) => {
-    res.json({ ...publicStatus(config), ledger: ledgerInfo(req), demoDate: req.store.state.demoDate, today: req.store.today(), undoWindowSec: config.undoWindowSec });
+    res.json({ ...publicStatus(config), ledger: ledgerInfo(req), demoDate: req.store.state.demoDate, today: req.store.today() });
   });
 
   app.get('/api/state', (req, res) => res.json(view(req.store)));
@@ -203,21 +202,20 @@ export function createApp(config = loadConfig(), { persist = true } = {}) {
     res.json(out);
   });
 
-  app.post('/api/alerts/next', (req, res) => {
-    const alert = takeAlert(req.store.state);
+  // He tapped "Send on WhatsApp" (the link opens WhatsApp with the text filled in). `sig` is the text
+  // he saw; if the message changed in between, nothing is marked and he sees the new one.
+  app.post('/api/send/mark', (req, res) => {
+    const out = markSent(req.store.state, String(req.body?.key ?? ''), String(req.body?.sig ?? ''), Date.now());
+    if (out.error === 'not_found') return res.status(404).json({ error: 'not_found', state: view(req.store) });
+    if (out.error) return res.status(409).json({ error: 'changed', message: 'This message changed. Send the new one.', state: view(req.store) });
     req.store.save();
-    res.json({ alert, state: view(req.store) });
+    res.json({ sent: out.record.id, state: view(req.store) });
   });
 
-  app.post('/api/outbox/:id/reply', (req, res) => {
-    const msg = familyReply(req.store.state, req.params.id, req.body?.reply, ctx(req.store));
-    if (!msg) return res.status(404).json({ error: 'not_found' });
-    req.store.save();
-    res.json({ state: view(req.store) });
-  });
-
-  app.post('/api/outbox/:id/send-now', (req, res) => {
-    sendNow(req.store.state, req.params.id, ctx(req.store));
+  // "Mark not sent" for a slip: the message is back on the list.
+  app.post('/api/send/unmark', (req, res) => {
+    const out = markNotSent(req.store.state, String(req.body?.id ?? ''));
+    if (out.error) return res.status(404).json({ error: 'not_found', state: view(req.store) });
     req.store.save();
     res.json({ state: view(req.store) });
   });
@@ -235,7 +233,10 @@ export function createApp(config = loadConfig(), { persist = true } = {}) {
   // The milkman's own homes for this ledger (a room, or this visitor's own).
   app.get('/api/homes', (req, res) => {
     const state = req.store.state;
-    res.json({ custom: Boolean(state.customRows), rows: state.customRows ?? homesToRows(state.homes) });
+    const rows = state.customRows
+      ? state.customRows.map((r) => ({ ...r, whatsapp: formatIndianMobile(r.whatsapp) }))
+      : homesToRows(state.homes);
+    res.json({ custom: Boolean(state.customRows), rows });
   });
 
   app.post('/api/homes', (req, res) => {

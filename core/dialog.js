@@ -1,49 +1,16 @@
-// The conversation: questions, answers, saving, undo, the family outbox and alerts.
+// The conversation: questions, answers, saving, undo and the month bill.
 // Pure state changes on a plain object, so every step can be tested without a server or a mic.
 import { parseUtterance, parseAnswer, completeDraft, nextNeed } from './parser.js';
 import { quantityFor, morningList } from './ledger.js';
-import { monthBills, billMessage, unitText } from './bill.js';
-import { shortDate } from './dates.js';
+import { monthBills } from './bill.js';
+import { prepareBills } from './whatsapp.js';
 import * as say from './replies.js';
 
 const homeById = (state, id) => state.homes.find((h) => h.id === id);
 
-/** Marks queued family messages as sent once their undo window has passed. */
-export function tickOutbox(state, now) {
-  for (const m of state.outbox) if (m.status === 'queued' && m.sendAt <= now) m.status = 'sent';
-}
-
 function nextId(state, prefix) {
   state.seq += 1;
   return { id: `${prefix}-${state.seq}`, seq: state.seq };
-}
-
-function familyText(home, event, state) {
-  const d = (iso) => shortDate(iso).roman;
-  const qty = (l) => unitText(home, l).replace(' L', ' liter');
-  let body;
-  if (event.mode === 'skip') {
-    body = event.to === null ? `${d(event.from)} se doodh band.`
-      : event.to === event.from ? `${d(event.from)}: doodh band.` : `${d(event.from)} se ${d(event.to)} tak doodh band.`;
-  } else if (event.mode === 'resume') {
-    body = `${d(event.from)} se doodh phir se chalu: roz ${qty(quantityFor(state, home.id, event.from))}.`;
-  } else if (event.mode === 'add') {
-    const liters = quantityFor(state, home.id, event.from);
-    const total = qty(liters);
-    body = event.liters > 0 ? `${d(event.from)}: ${qty(event.liters)} extra (kul ${total}).`
-      : liters <= 0 ? `${d(event.from)}: doodh band.` : `${d(event.from)}: ${total}.`;
-  } else {
-    body = event.to === null ? `${d(event.from)} se roz ${qty(event.liters)}.` : `${d(event.from)}: ${qty(event.liters)}.`;
-  }
-  return `Namaste ${home.name}. ${home.label}, ${body} Galat ho to 'galat' likhiye. — Doodh Hisaab`;
-}
-
-function queueMessage(state, home, fields, now, delayMs) {
-  const { id } = nextId(state, 'm');
-  const msg = { id, homeId: home.id, to: home.phone ? `${home.name} (${home.phone})` : home.name, createdAt: now, sendAt: now + delayMs,
-    status: delayMs > 0 ? 'queued' : 'sent', familyReply: null, ...fields };
-  state.outbox.push(msg);
-  return msg;
 }
 
 function save(state, draft, ctx) {
@@ -60,11 +27,11 @@ function save(state, draft, ctx) {
     id, seq, homeId: home.id, mode: draft.mode,
     liters: draft.mode === 'set' || draft.mode === 'add' ? draft.liters : null,
     from: draft.from, to: draft.to, createdAt: ctx.now, source: draft.inputSource ?? 'text',
-    transcript: draft.transcript, undoneAt: null, family: null,
+    transcript: draft.transcript, undoneAt: null, sentIn: null, correctionSentIn: null,
   };
   state.events.push(event);
   state.dialog.lastEventId = id;
-  queueMessage(state, home, { kind: 'change', eventId: id, text: familyText(home, event, state) }, ctx.now, ctx.undoWindowMs);
+  // Nothing goes to the family now: the change waits on the "To send" list until he sends it himself.
   const reply = say.entryReply(event, home, ctx.today, { qty: draft.qty, finalLiters: quantityFor(state, home.id, event.from) });
   return { reply, saved: event };
 }
@@ -115,27 +82,13 @@ function undo(state, ctx) {
   if (!ev) return { reply: say.FIXED.nothingToUndo };
   ev.undoneAt = ctx.now;
   state.dialog.lastEventId = null;
-  const home = homeById(state, ev.homeId);
-  const msg = state.outbox.find((m) => m.eventId === ev.id && m.kind === 'change');
-  if (msg && msg.status === 'queued') {
-    msg.status = 'dropped';
-    return { reply: say.FIXED.undone, undone: ev };
-  }
-  const now = unitText(home, quantityFor(state, home.id, ev.from)).replace(' L', ' liter');
-  queueMessage(state, home, {
-    kind: 'correction', eventId: ev.id,
-    text: `Maaf kijiye ${home.name}, ${home.label} ki pichhli entry galat thi, hata di. ${shortDate(ev.from).roman}: ${now}. — Doodh Hisaab`,
-  }, ctx.now, 0);
-  return { reply: say.FIXED.undoneAfterSend, undone: ev };
+  // Not sent yet: it simply drops out of that home's message. Already sent: the home's next message
+  // on the "To send" list starts with a correction (see core/whatsapp.js).
+  return { reply: ev.sentIn ? say.FIXED.undoneAfterSend : say.FIXED.undone, undone: ev };
 }
 
-function sendBills(state, ctx) {
-  const { bills } = monthBills(state, ctx.today);
-  for (const bill of bills) {
-    const home = homeById(state, bill.homeId);
-    queueMessage(state, home, { kind: 'bill', eventId: null, text: billMessage(home, bill), amount: bill.amount }, ctx.now, 0);
-  }
-  return { reply: say.billSent(bills.length) };
+function queueBills(state, ctx) {
+  return { reply: say.billsQueued(prepareBills(state, ctx.today)) };
 }
 
 function handleParse(state, parse, input, ctx) {
@@ -193,7 +146,7 @@ function handleAnswer(state, input, ctx) {
       return advance(state, draft, ctx);
     case 'yes':
       clear();
-      if (p.kind === 'confirm_bill') return sendBills(state, ctx);
+      if (p.kind === 'confirm_bill') return queueBills(state, ctx);
       if (p.kind === 'confirm_large') draft.largeOk = true;
       if (p.kind === 'confirm_llm') draft.llmOk = true;
       return advance(state, draft, ctx);
@@ -216,10 +169,9 @@ function handleAnswer(state, input, ctx) {
 
 /**
  * One utterance in, one reply out. `input`: {text, alternatives?, confidence?, source?, via?}.
- * `ctx`: {today, now, undoWindowMs}. Returns {reply:{roman, deva}, parse?, saved?, asked?}.
+ * `ctx`: {today, now}. Returns {reply:{roman, deva}, parse?, saved?, asked?}.
  */
 export function handleUtterance(state, input, ctx) {
-  tickOutbox(state, ctx.now);
   const text = (input.text ?? input.alternatives?.[0]?.text ?? '').trim();
   const entry = { at: ctx.now, text, source: input.source ?? 'text', via: input.via ?? null };
   let result;
@@ -233,36 +185,4 @@ export function handleUtterance(state, input, ctx) {
   state.log.push(entry);
   if (state.log.length > 500) state.log.splice(0, state.log.length - 500);
   return result;
-}
-
-/** The simulated family taps "sahi" or "galat" on a message. "galat" queues an alert for the milkman. */
-export function familyReply(state, messageId, reply, ctx) {
-  const msg = state.outbox.find((m) => m.id === messageId);
-  if (!msg || !['sahi', 'galat'].includes(reply)) return null;
-  tickOutbox(state, ctx.now);
-  msg.familyReply = reply;
-  if (msg.status === 'queued') msg.status = 'sent';
-  const ev = msg.eventId && state.events.find((e) => e.id === msg.eventId);
-  if (ev) ev.family = reply;
-  if (reply === 'galat' && ev && msg.kind === 'change') {
-    const home = homeById(state, ev.homeId);
-    const alert = say.galatAlert(home, ev.from, ctx.today);
-    state.dialog.alerts.push({ id: `a-${msg.id}`, homeId: home.id, eventId: ev.id, ...alert });
-  }
-  return msg;
-}
-
-/** Called when the milkman presses the button: the oldest unheard alert, spoken before he talks. */
-export function takeAlert(state) {
-  return state.dialog.alerts.shift() ?? null;
-}
-
-/** "Send now" in the demo: skip the rest of the undo window for one message. */
-export function sendNow(state, messageId, ctx) {
-  const msg = state.outbox.find((m) => m.id === messageId);
-  if (msg && msg.status === 'queued') {
-    msg.status = 'sent';
-    msg.sendAt = ctx.now;
-  }
-  return msg ?? null;
 }

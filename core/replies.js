@@ -119,26 +119,19 @@ export function morningReply(list) {
   );
 }
 
+/** The bills are only prepared: he sends each one himself from the "To send" list. */
 export function billQuestion(count, total) {
   const n = countWords(count);
   return r(
-    `${capitalize(n.roman)} ghar ke bill taiyaar, kul ${rupees(total)} rupaye. Bhej doon?`,
-    `${n.deva} घर के बिल तैयार, कुल ${rupees(total)} रुपये। भेज दूं?`,
+    `${capitalize(n.roman)} ghar ke bill, kul ${rupees(total)} rupaye. Bhejne ke liye taiyaar karun?`,
+    `${n.deva} घर के बिल, कुल ${rupees(total)} रुपये। भेजने के लिए तैयार करूं?`,
   );
 }
 
-export function billSent(count) {
+export function billsQueued(count) {
+  if (count === 0) return r('Yeh bill pehle hi bhej diye.', 'ये बिल पहले ही भेज दिए।');
   const n = countWords(count);
-  return r(`${capitalize(n.roman)} ghar ko bill bhej diya.`, `${n.deva} घर को बिल भेज दिया।`);
-}
-
-export function galatAlert(home, eventFrom, today) {
-  const diff = diffDays(today, eventFrom);
-  const when = diff === 0 ? r('aaj ki', 'आज की') : diff === 1 ? r('kal ki', 'कल की') : join(shortDate(eventFrom), r('ki', 'की'));
-  return r(
-    `${home.spoken.roman} ne ${when.roman} entry galat batayi.`,
-    `${home.spoken.deva} ने ${when.deva} एंट्री गलत बताई।`,
-  );
+  return r(`${capitalize(n.roman)} bill bhejne ki list mein.`, `${n.deva} बिल भेजने की लिस्ट में।`);
 }
 
 export function alreadyRunning(home) {
@@ -156,7 +149,8 @@ export function noChange(home) {
 
 export const FIXED = {
   undone: r('Pichhli entry hata di.', 'पिछली एंट्री हटा दी।'),
-  undoneAfterSend: r('Pichhli entry hata di. Family ko bata diya.', 'पिछली एंट्री हटा दी। फैमिली को बता दिया।'),
+  // The entry had already gone to the family, so a correction is waiting on the "To send" list.
+  undoneAfterSend: r('Pichhli entry hata di. Sudhaar bhejiye.', 'पिछली एंट्री हटा दी। सुधार भेजिए।'),
   nothingToUndo: r('Hatane ke liye koi entry nahi.', 'हटाने के लिए कोई एंट्री नहीं।'),
   notUnderstood: r('Samjha nahi. Aise boliye: Flat 12, aaj do liter.', 'समझा नहीं। ऐसे बोलिए: फ्लैट 12, आज दो लीटर।'),
   empty: r('Awaaz saaf nahi aayi. Mic paas rakhkar phir boliye.', 'आवाज़ साफ़ नहीं आई। माइक पास रखकर फिर बोलिए।'),
@@ -166,5 +160,5 @@ export const FIXED = {
   cancelled: r('Theek hai, chhod diya.', 'ठीक है, छोड़ दिया।'),
   parked: r('Theek hai, baad mein poochhunga.', 'ठीक है, बाद में पूछूंगा।'),
   notSaved: r('Theek hai, nahi likha.', 'ठीक है, नहीं लिखा।'),
-  billNotSent: r('Theek hai, abhi nahi bheja.', 'ठीक है, अभी नहीं भेजा।'),
+  billNotSent: r('Theek hai, abhi nahi banaya.', 'ठीक है, अभी नहीं बनाया।'),
 };

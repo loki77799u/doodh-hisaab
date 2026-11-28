@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { monthBills, billMessage } from '../core/bill.js';
+import { toSendRows } from '../core/whatsapp.js';
 import { morningList, quantityFor } from '../core/ledger.js';
 import { handleUtterance } from '../core/dialog.js';
 import { loadJsonl, freshState, ctxAt, TODAY } from './helpers.js';
@@ -106,5 +107,5 @@ test('R-09 "kam" down to nothing: no milk that day, and the family is told "band
   const state = freshState();
   say(state, 'Verma ji aaj do liter kam');
   assert.equal(quantityFor(state, 'flat-3', TODAY), 0);
-  assert.match(state.outbox.at(-1).text, /28 Nov: doodh band\./);
+  assert.match(toSendRows(state).find((r) => r.homeId === 'flat-3').text, /28 Nov: doodh band\./);
 });

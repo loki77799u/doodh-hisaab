@@ -1,40 +1,37 @@
-// Multi-step conversations from PLAN.md §5.12: questions, answers, undo, family "galat", the bill.
+// Multi-step conversations from PLAN.md §5.12: questions, answers, undo, the "To send" list, the bill.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handleUtterance, familyReply, takeAlert, sendNow } from '../core/dialog.js';
+import { handleUtterance } from '../core/dialog.js';
+import { toSendRows, markSent } from '../core/whatsapp.js';
 import { loadJsonl, freshState, ctxAt, NOW } from './helpers.js';
 
 for (const fx of loadJsonl('dialogs.jsonl')) {
   test(`${fx.id}${fx.review ? ` [${fx.review}]` : ''}`, () => {
     const state = freshState();
     let now = NOW;
-    let lastSaved = null;
-    let lastUndone = null;
     for (const [i, step] of fx.steps.entries()) {
       const where = `${fx.id} step ${i + 1}`;
       if (step.wait) {
         now += step.wait * 1000;
         continue;
       }
-      if (step.event === 'send_now') {
-        const msg = state.outbox.filter((m) => m.kind === 'change').at(-1);
-        sendNow(state, msg.id, ctxAt(now));
-        continue;
-      }
-      if (step.event === 'family_reply') {
-        const msg = state.outbox.filter((m) => m.kind === 'change' && m.homeId === step.home).at(-1);
-        assert.ok(familyReply(state, msg.id, step.reply, ctxAt(now)), `${where}: message found`);
-        continue;
-      }
-      if (step.press) {
-        const alert = takeAlert(state);
-        assert.equal(alert?.roman, step.alert, `${where}: alert`);
+      const checkToSend = () => {
+        for (const [homeId, want] of Object.entries(step.toSend ?? {})) {
+          const row = toSendRows(state).find((r) => r.key === `change.${homeId}`);
+          assert.equal(row?.text ?? null, want, `${where}: message for ${homeId}`);
+        }
+        if (step.toSendBills !== undefined) {
+          assert.equal(toSendRows(state).filter((r) => r.kind === 'bill').length, step.toSendBills, `${where}: bills to send`);
+        }
+      };
+      if (step.event === 'mark_sent') {
+        const row = toSendRows(state).find((r) => r.key === step.key);
+        assert.ok(markSent(state, row.key, row.sig, now).record, `${where}: marked sent`);
+        checkToSend();
         continue;
       }
       const result = handleUtterance(state, { text: step.say, source: 'text' }, ctxAt(now));
       if (step.reply) assert.equal(result.reply.roman, step.reply, `${where}: reply`);
-      if (result.saved) lastSaved = result.saved;
-      if (result.undone) lastUndone = result.undone;
       if (step.saved) {
         assert.ok(result.saved, `${where}: something was saved`);
         for (const [k, v] of Object.entries(step.saved)) {
@@ -43,21 +40,8 @@ for (const fx of loadJsonl('dialogs.jsonl')) {
         }
       }
       if (step.undone) assert.ok(result.undone, `${where}: entry undone`);
-      if (step.outbox === 'queued') {
-        const msg = state.outbox.find((m) => m.eventId === lastSaved.id);
-        assert.equal(msg.status, 'queued', `${where}: message waits for the undo window`);
-      }
-      if (step.outbox === 'dropped') {
-        const msg = state.outbox.find((m) => m.eventId === lastUndone.id && m.kind === 'change');
-        assert.equal(msg.status, 'dropped', `${where}: queued message dropped`);
-      }
-      if (step.outbox === 'correction') {
-        assert.equal(state.outbox.at(-1).kind, 'correction', `${where}: correction sent`);
-      }
       if (step.pending !== undefined) assert.equal(state.dialog.parked.length, step.pending, `${where}: pending list`);
-      if (step.outboxBills !== undefined) {
-        assert.equal(state.outbox.filter((m) => m.kind === 'bill').length, step.outboxBills, `${where}: bills`);
-      }
+      checkToSend();
     }
   });
 }
@@ -85,11 +69,15 @@ test('an LLM rewrite is never saved without "Sahi hai?"', () => {
   assert.equal(yes.saved.source, 'text');
 });
 
-test('the queued family message is sent once the undo window passes', () => {
+test('nothing is sent by itself: a change waits on the To send list, however long', () => {
   const state = freshState();
   handleUtterance(state, { text: 'Flat 12, aaj do liter' }, ctxAt(NOW));
-  assert.equal(state.outbox[0].status, 'queued');
-  handleUtterance(state, { text: 'aaj kaun band hai' }, ctxAt(NOW + 31000));
-  assert.equal(state.outbox[0].status, 'sent');
-  assert.match(state.outbox[0].text, /Namaste Sharma ji\. Flat 12, 28 Nov: 2 liter\./);
+  handleUtterance(state, { text: 'aaj kaun band hai' }, ctxAt(NOW + 3600 * 1000));
+  const [row] = toSendRows(state);
+  assert.equal(row.key, 'change.flat-12');
+  assert.match(row.text, /^Namaste Sharma ji\. Flat 12, 28 Nov: 2 liter\./);
+  assert.equal(state.sent.length, 0);
+  // "galat" an hour later still just drops it: it was never sent.
+  assert.equal(handleUtterance(state, { text: 'galat' }, ctxAt(NOW + 3600 * 1000)).reply.roman, 'Pichhli entry hata di.');
+  assert.equal(toSendRows(state).length, 0);
 });

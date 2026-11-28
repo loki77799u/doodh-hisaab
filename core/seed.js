@@ -1,9 +1,10 @@
 // Ten demo homes on one route, in delivery order, plus a month of history.
 // Built to exercise the hard cases: Flat 12 vs 21, two Gupta families, B-204, a packet home.
-// Names are generic and phone numbers are fake.
+// Names are generic. The demo homes have no WhatsApp numbers: "Send on WhatsApp" then opens WhatsApp's
+// contact picker.
 import { addDays } from './dates.js';
 
-export const STATE_VERSION = 3;
+export const STATE_VERSION = 4; // 4: the auto-send outbox became the "To send" list
 
 const home = (h) => ({ unit: 'liter', priceUnit: 'liter', price: 60, qualifier: null, ...h });
 
@@ -31,7 +32,7 @@ export const HOMES = [
     names: ['singh', 'सिंह'], spoken: { roman: 'Flat 4', deva: 'फ्लैट 4' }, usual: 2.5, price: 70 }),
   home({ id: 'flat-15', label: 'Flat 15', number: { wing: null, num: '15' }, name: 'Joshi ji',
     names: ['joshi', 'जोशी'], spoken: { roman: 'Flat 15', deva: 'फ्लैट 15' }, usual: 0.5 }),
-].map((h, i) => ({ ...h, phone: `+91 90000 000${String(i + 10)}`, route: i + 1 }));
+].map((h, i) => ({ ...h, whatsapp: null, route: i + 1 }));
 
 // History as offsets from the demo date, so the seed looks the same whatever "today" is.
 const HISTORY = [
@@ -51,8 +52,9 @@ export function buildLedger(homes, now = Date.now()) {
     seq: 0,
     homes: structuredClone(homes),
     events: [],
-    outbox: [],
-    dialog: { pending: null, lastEventId: null, alerts: [], parked: [] },
+    bills: [],
+    sent: [],
+    dialog: { pending: null, lastEventId: null, parked: [] },
     log: [],
     createdAt: now,
   };
@@ -72,14 +74,17 @@ export function buildSeed(today, now = Date.now()) {
     source: 'seed',
     transcript: e.note,
     undoneAt: null,
+    sentIn: null,
+    correctionSentIn: null,
   }));
   return {
     version: STATE_VERSION,
     seq: events.length,
     homes: structuredClone(HOMES),
     events,
-    outbox: [],
-    dialog: { pending: null, lastEventId: null, alerts: [], parked: [] },
+    bills: [],
+    sent: [],
+    dialog: { pending: null, lastEventId: null, parked: [] },
     log: [],
   };
 }

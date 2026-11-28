@@ -15,8 +15,8 @@ export function freshState() {
   return buildSeed(TODAY, NOW);
 }
 
-export function ctxAt(now = NOW, undoWindowMs = 30000) {
-  return { today: TODAY, now, undoWindowMs };
+export function ctxAt(now = NOW) {
+  return { today: TODAY, now };
 }
 
 export function inputOf(fx) {
