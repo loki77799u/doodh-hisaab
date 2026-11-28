@@ -117,3 +117,28 @@ test('old visitor ledgers are dropped once the cap is reached (least recently us
   assert.equal(s.size, 2);
   assert.equal(hit('dh_s=AAAAAAAAAAAAAAAAAAAAAA'), a, 'B was the least recently used, so B went, not A');
 });
+
+test('his own homes in a room: saved, shared, kept by Reset, and back to the demo on request', async () => {
+  const owner = visitor();
+  const milkman = visitor();
+  await owner.call('/api/room', { room: 'field-1' });
+  await milkman.call('/api/room', { room: 'field-1' });
+  let r = await owner.call('/api/homes', { homes: [{ place: 'Flat 101', name: 'Agarwal', usual: 1 }, { place: '', name: 'Doctor sahab', usual: 2 }, { place: 'Flat 1', usual: 1.3 }] });
+  assert.equal(r.status, 400);
+  assert.equal(r.body.row, 3);
+  r = await owner.call('/api/homes', { homes: [{ place: 'Flat 101', name: 'Agarwal', usual: 1 }, { place: '', name: 'Doctor sahab', usual: 2 }] });
+  assert.equal(r.body.state.custom, true);
+  assert.deepEqual(r.body.state.homes.map((h) => h.label), ['Flat 101', 'Doctor sahab']);
+
+  r = await milkman.call('/api/utterance', { text: 'अग्रवाल जी आज दो लीटर', source: 'voice' });
+  assert.equal(r.body.reply.roman, 'Flat 101, aaj do liter. Likh liya.');
+  r = await owner.call('/api/demo/reset', {});
+  assert.equal(r.body.state.custom, true, 'Reset keeps his homes');
+  assert.equal(r.body.state.sheet[0].liters, 1, 'and clears the entries');
+  r = await owner.call('/api/homes');
+  assert.equal(r.body.rows[1].name, 'Doctor sahab');
+
+  r = await owner.call('/api/homes', { homes: null });
+  assert.equal(r.body.state.custom, false);
+  assert.equal(r.body.state.homes.length, 10);
+});

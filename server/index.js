@@ -10,6 +10,7 @@ import { handleUtterance, familyReply, takeAlert, sendNow, tickOutbox } from '..
 import { daySheet, morningList } from '../core/ledger.js';
 import { monthBills } from '../core/bill.js';
 import { addDays, todayIST } from '../core/dates.js';
+import { homesToRows } from '../core/homes.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const MAX_TEXT = 300;
@@ -99,6 +100,7 @@ export function createApp(config = loadConfig(), { persist = true } = {}) {
       demoDate: state.demoDate,
       now,
       undoWindowSec: config.undoWindowSec,
+      custom: Boolean(state.customRows),
       homes: state.homes.map((h) => ({
         id: h.id, label: h.label, name: h.name, spoken: h.spoken.roman, unit: h.unit, usual: h.usual,
         price: h.price, priceUnit: h.priceUnit, packetLiters: h.packetLiters ?? null,
@@ -228,6 +230,19 @@ export function createApp(config = loadConfig(), { persist = true } = {}) {
   app.get('/api/log', (req, res) => {
     res.set('Content-Disposition', 'attachment; filename="doodh-hisaab-log.json"');
     res.json(req.store.state.log);
+  });
+
+  // The milkman's own homes for this ledger (a room, or this visitor's own).
+  app.get('/api/homes', (req, res) => {
+    const state = req.store.state;
+    res.json({ custom: Boolean(state.customRows), rows: state.customRows ?? homesToRows(state.homes) });
+  });
+
+  app.post('/api/homes', (req, res) => {
+    const rows = req.body?.homes === null ? null : req.body?.homes;
+    const out = req.store.setHomes(rows);
+    if (out.error) return res.status(400).json({ error: 'bad_homes', message: out.error, row: out.row ?? null });
+    res.json({ state: view(req.store) });
   });
 
   app.post('/api/demo/reset', (req, res) => {

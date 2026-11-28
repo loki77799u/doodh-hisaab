@@ -56,7 +56,8 @@ export function whichHomeQuestion(homes, optionIds) {
 
 function whichHomePrefix(opts) {
   if (opts[0].name === opts[1].name && opts[0].qualifier && opts[1].qualifier) {
-    return r(`Kaunse ${opts[0].name}: `, `कौन से ${opts[0].names.find((n) => /[^\x00-\x7F]/.test(n)) ?? ''} जी: `);
+    const deva = opts[0].names.find((n) => /[^\x00-\x7F]/.test(n));
+    return r(`Kaunse ${opts[0].name}: `, deva ? `कौन से ${deva} जी: ` : `कौन से ${opts[0].name}: `);
   }
   return r('', '');
 }

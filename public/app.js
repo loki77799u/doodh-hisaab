@@ -36,6 +36,7 @@ const BANNERS = {
   network: { level: 'warn', deva: 'इंटरनेट नहीं है।', hi: 'Browser speech-to-text ko internet chahiye.', en: "The browser's speech-to-text needs internet. Type below to keep going." },
   dailyLimit: { level: 'warn', deva: 'आज का कोटा खत्म। फिर भी बोलिए, फ़ोन ख़ुद सुनेगा।', hi: 'Aaj ka server voice quota khatam.', en: "Today's server speech-to-text budget is used up, so this browser's own speech-to-text is used now." },
   serverFailed: { level: 'warn', deva: 'आवाज़ सर्वर नहीं चला। फिर से बोलिए।', hi: 'Sarvam aur OpenAI dono fail.', en: 'Server speech-to-text failed. The next press uses the browser mic instead.' },
+  homesRestored: { level: 'warn', deva: 'सर्वर फिर से चालू हुआ। ग्राहक वापस आ गए, पहले की एंट्री नहीं हैं।', hi: 'Server restart hua.', en: "The server restarted (the free plan sleeps when idle), so his homes were put back from this phone. Entries saved before the restart are gone." },
   slow: { level: 'warn', deva: 'देर हो रही है। फिर से बोलिए।', hi: 'Der ho rahi hai.', en: 'That is taking long. Say it again, or type it.' },
   noVoice: { level: 'warn', deva: 'फ़ोन में हिंदी आवाज़ नहीं है। जवाब स्क्रीन पर पढ़िए।', hi: 'hi-IN voice nahi mili.', en: 'No Hindi voice is installed in this browser, so replies are shown but not spoken.' },
 };
@@ -586,6 +587,8 @@ function applyState(view) {
   renderQuestion();
   renderParked();
   renderBill();
+  renderHomesCard();
+  if (view.custom) cacheHomes();
 }
 
 async function post(path, body = {}) {
@@ -626,6 +629,11 @@ function wire() {
     up();
   });
   $('galatBtn').addEventListener('click', () => send('galat', 'chip'));
+  $('editHomes').addEventListener('click', openHomesForm);
+  $('addHome').addEventListener('click', () => { $('homeRows').append(homeRow({ usual: 1, unit: 'liter', price: 60 })); $('homeRows').lastChild.querySelector('input').focus(); });
+  $('cancelHomes').addEventListener('click', closeHomesForm);
+  $('demoHomes').addEventListener('click', backToDemoHomes);
+  $('homesForm').addEventListener('submit', saveHomes);
   $('tourBtn').addEventListener('click', () => startTour());
 
   $('typeForm').addEventListener('submit', (e) => {
@@ -671,6 +679,7 @@ async function init() {
     chooseMode();
     renderStatus();
     applyState(await api('/api/state'));
+    await restoreHomes();
   } catch {
     showBanner('slow');
   }
@@ -678,12 +687,123 @@ async function init() {
   setPtt(app.mode === 'none' ? 'disabled' : 'idle');
   if (SIMPLE) keepScreenOn();
   else if (!tourSeen()) startTour();
+  // The free host sleeps after ~15 idle minutes, which wipes in-memory ledgers. While a page is
+  // open and visible, a light ping keeps it awake; on return, his homes are put back if needed.
+  setInterval(() => { if (document.visibilityState === 'visible') fetch('/api/health').catch(() => {}); }, 4 * 60 * 1000);
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible') return;
+    try {
+      applyState(await api('/api/state'));
+      await restoreHomes();
+    } catch {
+      // offline for a moment: the next action shows the "slow" banner if it persists
+    }
+  });
   // Voices load late in some browsers; check once they have had a moment.
   setTimeout(() => {
     const v = voiceStatus();
     if (!v && 'speechSynthesis' in window) showBanner('noVoice');
     $('status').append(el('li', { class: `pill ${v === 'hi-IN' ? 'ok' : 'warn'}`, text: `Voice: ${v ?? 'none'}` }));
   }, 1500);
+}
+
+// ---------- the milkman's own homes ----------
+const homesKey = () => `dh_homes:${app.status?.ledger?.room ?? 'own'}`;
+
+function cacheHomes() {
+  api('/api/homes').then((r) => {
+    try {
+      if (r.custom) localStorage.setItem(homesKey(), JSON.stringify(r.rows));
+    } catch {
+      // private window: no copy kept
+    }
+  }).catch(() => {});
+}
+
+/** After a server restart the ledger is back to the demo homes: put his homes back from this browser. */
+async function restoreHomes() {
+  if (app.view?.custom) return;
+  let rows = null;
+  try {
+    rows = JSON.parse(localStorage.getItem(homesKey()) ?? 'null');
+  } catch {
+    return;
+  }
+  if (!Array.isArray(rows) || !rows.length) return;
+  const r = await api('/api/homes', { homes: rows }, { allowError: true });
+  if (r.status === 200) {
+    applyState(r.state);
+    showBanner('homesRestored');
+  }
+}
+
+function renderHomesCard() {
+  const v = app.view;
+  $('homesNote').textContent = v.custom ? `${v.homes.length} homes · his own` : `${v.homes.length} demo homes`;
+  $('homesIntro').textContent = v.custom
+    ? 'These are the milkman\'s own homes. He can say their numbers or names, in Hindi or English.'
+    : 'Sample homes for the demo. For a field test, enter the milkman\'s real homes so he can talk about his own customers.';
+}
+
+function homeRow(r = {}) {
+  const input = (name, props) => el('input', { name, value: r[name] ?? '', 'aria-label': props.label, ...props, label: undefined });
+  const unit = el('select', { name: 'unit', 'aria-label': 'Unit' },
+    el('option', { value: 'liter', text: 'liter' }), el('option', { value: 'packet', text: 'packet (½ L)' }));
+  unit.value = r.unit === 'packet' ? 'packet' : 'liter';
+  const row = el('div', { class: 'home-row' },
+    input('place', { label: 'Place', placeholder: 'Flat 12', maxlength: 24 }),
+    input('name', { label: 'Name', placeholder: 'Sharma ji', maxlength: 40 }),
+    input('usual', { label: 'Usual a day', type: 'number', step: '0.25', min: '0', max: '40', inputmode: 'decimal' }),
+    unit,
+    input('price', { label: 'Price per unit in rupees', type: 'number', step: '1', min: '1', max: '1000', inputmode: 'numeric' }),
+    el('button', { type: 'button', class: 'remove', 'aria-label': 'Remove this home', text: '×', onclick: () => row.remove() }));
+  return row;
+}
+
+async function openHomesForm() {
+  const r = await api('/api/homes');
+  $('homeRows').replaceChildren(...r.rows.map(homeRow));
+  $('homesError').hidden = true;
+  $('homesForm').hidden = false;
+  $('editHomes').hidden = true;
+}
+
+function closeHomesForm() {
+  $('homesForm').hidden = true;
+  $('editHomes').hidden = false;
+}
+
+async function saveHomes(e) {
+  e.preventDefault();
+  const rows = [...$('homeRows').children].map((row) => {
+    const v = (n) => row.querySelector(`[name="${n}"]`).value.trim();
+    return { place: v('place'), name: v('name'), usual: v('usual') === '' ? 1 : Number(v('usual')), unit: v('unit'), price: v('price') === '' ? 60 : Number(v('price')) };
+  });
+  for (const row of $('homeRows').children) row.classList.remove('bad');
+  const r = await api('/api/homes', { homes: rows }, { allowError: true });
+  if (r.status !== 200) {
+    $('homesError').textContent = r.message ?? 'Could not save the homes.';
+    $('homesError').hidden = false;
+    // r.row counts only the filled-in rows; mark the matching one
+    const filled = [...$('homeRows').children].filter((row) => row.querySelector('[name="place"]').value.trim() || row.querySelector('[name="name"]').value.trim());
+    filled[(r.row ?? 0) - 1]?.classList.add('bad');
+    return;
+  }
+  applyState(r.state);
+  closeHomesForm();
+  showReply({ roman: 'Ghar save ho gaye.', deva: 'घर सेव हो गए।' }, `Saved ${r.state.homes.length} homes. The milkman can now say their numbers or names.`);
+}
+
+async function backToDemoHomes() {
+  if (!window.confirm('Go back to the 10 demo homes? His homes and entries in this ledger are removed.')) return;
+  const r = await api('/api/homes', { homes: null });
+  try {
+    localStorage.removeItem(homesKey());
+  } catch {
+    // nothing kept
+  }
+  applyState(r.state);
+  closeHomesForm();
 }
 
 // ---------- the milkman's view: keep the screen on while the page is open ----------

@@ -30,10 +30,50 @@ export function tokenize(input) {
     .filter(Boolean);
 }
 
-/** Folds a Roman name so spelling variants meet: "Reddy" → "redy", "Singh" → "sing", "Varmaa" → "varma".
- *  Devanagari names are only normalized; they match through the Devanagari aliases in the seed. */
+// Devanagari → Roman, good enough for matching names: "शर्मा" → "sharmaa", "मेहता" → "mehtaa".
+// Inherent "a" is dropped at the end of a word and between a vowel and a consonant that has its own
+// vowel (the usual Hindi schwa deletion), so a typed "Mehta" and a spoken "मेहता" meet.
+const CONSONANTS = {
+  'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'n', 'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'n',
+  'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n', 'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n',
+  'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm', 'य': 'y', 'र': 'r', 'ल': 'l', 'ळ': 'l', 'व': 'v',
+  'श': 'sh', 'ष': 'sh', 'स': 's', 'ह': 'h',
+};
+const VOWELS = { 'अ': 'a', 'आ': 'aa', 'इ': 'i', 'ई': 'ee', 'उ': 'u', 'ऊ': 'oo', 'ऋ': 'ri', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au' };
+const MATRAS = { 'ा': 'aa', 'ि': 'i', 'ी': 'ee', 'ु': 'u', 'ू': 'oo', 'ृ': 'ri', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au' };
+const VIRAMA = '्';
+
+export function devanagariToRoman(text) {
+  return normalizeText(text).split(/\s+/).map((word) => {
+    // Units: {c: consonant or '', v: vowel text, schwa: true when v is the inherent "a"}
+    const units = [];
+    const chars = [...word];
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i];
+      if (CONSONANTS[ch]) {
+        const next = chars[i + 1];
+        if (next === VIRAMA) { units.push({ c: CONSONANTS[ch], v: '' }); i += 1; }
+        else if (MATRAS[next]) { units.push({ c: CONSONANTS[ch], v: MATRAS[next] }); i += 1; }
+        else units.push({ c: CONSONANTS[ch], v: 'a', schwa: true });
+      } else if (VOWELS[ch]) units.push({ c: '', v: VOWELS[ch] });
+      else if (ch === 'ं' || ch === 'ँ') units.push({ c: 'n', v: '' });
+      else if (ch === 'ः') units.push({ c: 'h', v: '' });
+      else units.push({ c: ch, v: '' });
+    }
+    units.forEach((u, k) => {
+      if (!u.schwa) return;
+      if (k === units.length - 1 && k > 0) u.v = '';
+      else if (k > 0 && units[k - 1].v && units[k + 1]?.c && units[k + 1].v && !units[k + 1].schwa) u.v = '';
+    });
+    return units.map((u) => u.c + u.v).join('');
+  }).join(' ');
+}
+
+/** Folds a name so spelling variants meet: "Reddy" → "redi", "Singh" → "sing", "Varmaa" → "varma".
+ *  Devanagari is first turned into Roman, so "शर्मा" and "Sharma" fold to the same key. */
 export function foldName(name) {
-  const s = normalizeText(name).trim();
+  let s = normalizeText(name).trim();
+  if (/[\u0900-\u097F]/.test(s)) s = devanagariToRoman(s);
   if (/[^\x00-\x7F]/.test(s)) return s;
   return s
     .replace(/[^a-z]/g, '')
@@ -44,7 +84,8 @@ export function foldName(name) {
     .replace(/ph/g, 'f')
     .replace(/z/g, 'j')
     .replace(/(.)\1+/g, '$1')
-    .replace(/h$/, '');
+    .replace(/h$/, '')
+    .replace(/y$/, 'i');
 }
 
 /** Jaro-Winkler similarity, 0..1. Works on any script because it compares code points. */

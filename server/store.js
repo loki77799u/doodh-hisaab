@@ -1,7 +1,8 @@
 // Holds the demo state in memory and snapshots it to data/state.json (written atomically).
 import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildSeed, STATE_VERSION } from '../core/seed.js';
+import { buildSeed, buildLedger, STATE_VERSION } from '../core/seed.js';
+import { buildHomes } from '../core/homes.js';
 import { resolveToday, isISODate } from '../core/dates.js';
 
 export function createStore(config, { persist = true } = {}) {
@@ -28,11 +29,32 @@ export function createStore(config, { persist = true } = {}) {
     timer = setTimeout(writeNow, 200);
   }
 
+  /** Clears the entries. A ledger with the milkman's own homes keeps them (and its date). */
   function reset() {
-    const demoDate = config.demoDate;
-    state = { ...buildSeed(resolveToday(demoDate)), demoDate };
+    const rows = state?.customRows;
+    if (rows) {
+      const { homes } = buildHomes(rows);
+      state = { ...buildLedger(homes), customRows: rows, demoDate: state.demoDate };
+    } else {
+      const demoDate = config.demoDate;
+      state = { ...buildSeed(resolveToday(demoDate)), demoDate };
+    }
     save();
     return state;
+  }
+
+  /** Replaces the homes with the owner's rows (a fresh ledger), or goes back to the demo with null. */
+  function setHomes(rows) {
+    if (rows === null) {
+      state = { ...buildSeed(resolveToday(config.demoDate)), demoDate: config.demoDate };
+      save();
+      return { ok: true };
+    }
+    const built = buildHomes(rows);
+    if (built.error) return built;
+    state = { ...buildLedger(built.homes), customRows: built.rows, demoDate: state.demoDate };
+    save();
+    return { ok: true };
   }
 
   function load() {
@@ -61,6 +83,6 @@ export function createStore(config, { persist = true } = {}) {
   load();
   return {
     get state() { return state; },
-    today, save, reset, setDemoDate, flush: () => { clearTimeout(timer); writeNow(); },
+    today, save, reset, setHomes, setDemoDate, flush: () => { clearTimeout(timer); writeNow(); },
   };
 }

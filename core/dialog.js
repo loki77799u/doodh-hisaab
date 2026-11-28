@@ -40,7 +40,7 @@ function familyText(home, event, state) {
 
 function queueMessage(state, home, fields, now, delayMs) {
   const { id } = nextId(state, 'm');
-  const msg = { id, homeId: home.id, to: `${home.name} (${home.phone})`, createdAt: now, sendAt: now + delayMs,
+  const msg = { id, homeId: home.id, to: home.phone ? `${home.name} (${home.phone})` : home.name, createdAt: now, sendAt: now + delayMs,
     status: delayMs > 0 ? 'queued' : 'sent', familyReply: null, ...fields };
   state.outbox.push(msg);
   return msg;

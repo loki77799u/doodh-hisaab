@@ -81,6 +81,8 @@ Phone browsers only allow the mic on HTTPS, so the field test uses a hosted copy
 - `PER_VISITOR=1`: every visitor gets their own demo ledger, so judges never see or reset each other's entries. Open `/?room=some-name` on two phones to share one ledger (e.g. the milkman's and yours, including the phrase log).
 - `DEMO_DATE=2026-11-28`: the same seed data and "aaj" for everyone.
 - `/?view=doodhwala` is the milkman's screen: Hindi only, one big button (tap to start and tap again to stop, or hold), what was heard, the reply, the answer buttons and a big "गलत" button. It keeps the phone screen on. For a field test, give him `/?room=milkman&view=doodhwala` and open `/?room=milkman` yourself to watch the full screen, the parse and the phrase log.
+- **His own homes:** in the full view, "Homes on this route → Edit homes" replaces the 10 demo homes with the milkman's real ones (place, name, usual amount, liter or packet, price). The parser then understands their numbers and names in Roman or Devanagari (अग्रवाल matches "Agarwal"; add another spelling after "/" for rare names, e.g. "Rao / राव"). Two homes with one name get a qualifier, so it asks "Kaunse Gupta ji: A-wing ya 14 number?". "Reset demo" keeps his homes; "Back to demo homes" brings the sample back.
+- The free plan forgets ledgers when it sleeps. An open page pings it every 4 minutes to keep it awake, and both phones keep a copy of his homes, so after a restart the homes come back by themselves (entries made before the restart are lost).
 - First-time visitors get a short, skippable tour of the screen ("How it works (tour)" in the header reopens it).
 - Keys are optional and entered only in the Render dashboard. With none, the browser's own speech-to-text is used. With a key, `DAILY_SPEND_LIMIT` (default 300 calls per day) caps the spend on top of the per-IP limit.
 - The free plan sleeps after about 15 minutes idle; the first visit after that takes up to a minute. Live ledgers are kept in memory, so a restart starts everyone fresh.
@@ -92,7 +94,7 @@ npm install
 npm test
 ```
 
-106 tests cover:
+114 tests cover:
 - 58 phrases (Roman, Devanagari, English) with the expected parse and spoken reply, including regressions from review #1
 - 16 multi-step dialogs
 - bill totals, and the ≤ 8-word read-back rule

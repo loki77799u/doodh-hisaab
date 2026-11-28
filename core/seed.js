@@ -44,6 +44,20 @@ const HISTORY = [
   { homeId: 'b-204', mode: 'skip', from: 0, to: 0, note: 'Fast day' },
 ];
 
+/** A fresh ledger for the milkman's own homes: no history, every home on its usual amount. */
+export function buildLedger(homes, now = Date.now()) {
+  return {
+    version: STATE_VERSION,
+    seq: 0,
+    homes: structuredClone(homes),
+    events: [],
+    outbox: [],
+    dialog: { pending: null, lastEventId: null, alerts: [], parked: [] },
+    log: [],
+    createdAt: now,
+  };
+}
+
 /** A fresh demo state for the given "today" (YYYY-MM-DD). */
 export function buildSeed(today, now = Date.now()) {
   const events = HISTORY.map((e, i) => ({

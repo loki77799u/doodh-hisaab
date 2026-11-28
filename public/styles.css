@@ -282,3 +282,25 @@ html.simple .question-text { font-size: 1.4rem; }
 #tourNext { background: var(--accent); color: var(--accent-ink); border: 0; }
 .tour-focus { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: var(--radius); position: relative; z-index: 40; }
 body.touring { padding-bottom: 240px; }
+
+/* ---------- Homes editor ---------- */
+#homesCard { display: grid; gap: 10px; }
+#homesCard > .secondary { justify-self: start; }
+.homes-form { display: grid; gap: 10px; }
+.home-row { display: grid; grid-template-columns: 1.1fr 1.6fr 0.8fr 1fr 0.8fr auto; gap: 6px; align-items: center; }
+.home-row.head { font-size: 0.75rem; color: var(--muted); }
+.home-row input, .home-row select {
+  width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; background: var(--surface);
+}
+.home-row.bad input { border-color: var(--bad); }
+.home-row .remove { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 1.1rem; padding: 4px 6px; }
+#homeRows { display: grid; gap: 6px; }
+.form-error { color: var(--bad); font-weight: 600; font-size: 0.9rem; }
+.primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 8px 16px; font-weight: 600; cursor: pointer; }
+@media (max-width: 560px) {
+  .home-row { grid-template-columns: 1fr 1fr 1fr auto; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+  .home-row.head { display: none; }
+  .home-row input[name="place"] { grid-column: 1; }
+  .home-row input[name="name"] { grid-column: 2 / 4; }
+  .home-row .remove { grid-column: 4; grid-row: 1; }
+}

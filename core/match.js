@@ -11,15 +11,30 @@ export const THRESHOLDS = {
   largeLiters: 5, // above this, confirm ("Das liter? Pakka?")
 };
 
+const DEVA = /[\u0900-\u097F]/;
+
+/** How a folded name sounds: first letter, then consonants only, aspiration and "sh"/"ng" simplified.
+ *  "agarval" and "agraval" (from अग्रवाल) both → "agrvl". */
+export function skeleton(folded) {
+  const s = folded.replace(/sh/g, 's').replace(/ng/g, 'n').replace(/([bcdgjkpt])h/g, '$1');
+  return s[0] + s.slice(1).replace(/[aeiouy]/g, '');
+}
+
 const nameKeyCache = new WeakMap();
 function nameKeys(home) {
-  if (!nameKeyCache.has(home)) nameKeyCache.set(home, home.names.map(foldName));
+  if (!nameKeyCache.has(home)) {
+    nameKeyCache.set(home, home.names.map((n) => {
+      const key = foldName(n);
+      return { key, deva: DEVA.test(n), sound: skeleton(key) };
+    }));
+  }
   return nameKeyCache.get(home);
 }
 
 /** Score for a spoken number like {wing:'b', num:'204'} against a home's number. */
 export function numberScore(home, mention) {
   const h = home.number;
+  if (!h?.num) return 0; // a home known only by name
   if (mention.num === h.num) {
     if (mention.wing === h.wing) return 1.0;
     if (!mention.wing || !h.wing) return 0.9; // "204" for B-204
@@ -31,13 +46,19 @@ export function numberScore(home, mention) {
   return 0;
 }
 
-/** 0.9 for an exact name or alias (after folding), 0.7 for a near spelling, else 0. */
+/**
+ * 0.9 for an exact name or alias (after folding); 0.85 when a Hindi-script word sounds the same as an
+ * English-spelled name (अग्रवाल ↔ Agarwal, नायर ↔ Nair), which is enough to save; 0.7 for a near spelling.
+ */
 export function nameScore(home, token) {
   const f = foldName(token);
+  const tokenDeva = DEVA.test(token);
+  const sound = skeleton(f);
   let best = 0;
-  for (const key of nameKeys(home)) {
-    if (f === key) return 0.9;
-    if (jaroWinkler(f, key) >= THRESHOLDS.nearName) best = 0.7;
+  for (const k of nameKeys(home)) {
+    if (f === k.key) return 0.9;
+    if (tokenDeva !== k.deva && sound.length >= 2 && sound === k.sound) best = Math.max(best, 0.85);
+    else if (jaroWinkler(f, k.key) >= THRESHOLDS.nearName) best = Math.max(best, 0.7);
   }
   return best;
 }
@@ -102,7 +123,8 @@ export function decide(scored) {
 /** The confusable twin of a home (Flat 12 ↔ Flat 21), if there is one on the route. */
 export function twinOf(homes, home) {
   return homes.find(
-    (h) => h.id !== home.id && h.number.wing === home.number.wing && isTransposed(h.number.num, home.number.num),
+    (h) => h.id !== home.id && home.number.num && h.number.num && h.number.wing === home.number.wing
+      && isTransposed(h.number.num, home.number.num),
   ) ?? null;
 }
 

@@ -88,6 +88,28 @@
     </section>
 
     <section class="col side" aria-label="Ledger">
+      <div class="card" id="homesCard">
+        <div class="card-head">
+          <h2>Homes on this route</h2>
+          <span class="muted small" id="homesNote"></span>
+        </div>
+        <p class="muted small" id="homesIntro"></p>
+        <button type="button" id="editHomes" class="secondary">Edit homes</button>
+        <form id="homesForm" class="homes-form" hidden novalidate>
+          <p class="muted small">One row per home. <b>Place</b>: "Flat 12", "B-204" or just "14" (can be empty if there is a name). <b>Name</b>: as he says it; add another spelling after "/" if he says it differently, e.g. "Rao / राव". <b>Usual</b>: liters (or packets) a day.</p>
+          <div class="home-row head" aria-hidden="true"><span>Place</span><span>Name</span><span>Usual</span><span>Unit</span><span>₹ each</span><span></span></div>
+          <div id="homeRows"></div>
+          <button type="button" id="addHome" class="secondary">+ Add home</button>
+          <p class="form-error" id="homesError" role="alert" hidden></p>
+          <div class="tool-row">
+            <button type="submit" class="primary">Save homes</button>
+            <button type="button" id="cancelHomes" class="link">Cancel</button>
+            <button type="button" id="demoHomes" class="link">Back to demo homes</button>
+          </div>
+          <p class="muted small">Saving starts this ledger fresh with these homes (old entries are cleared). "Reset demo" keeps them.</p>
+        </form>
+      </div>
+
       <div class="card">
         <div class="card-head">
           <h2>Today's route</h2>
