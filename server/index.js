@@ -248,7 +248,7 @@ export function createApp(config = loadConfig(), { persist = true } = {}) {
     const rows = req.body?.homes === null ? null : req.body?.homes;
     const out = req.store.setHomes(rows);
     if (out.error) return res.status(400).json({ error: 'bad_homes', message: out.error, row: out.row ?? null });
-    res.json({ state: view(req.store) });
+    res.json({ state: view(req.store), kept: Boolean(out.kept) });
   });
 
   app.post('/api/demo/reset', (req, res) => {

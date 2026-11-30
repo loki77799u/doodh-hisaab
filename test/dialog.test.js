@@ -59,6 +59,13 @@ test('nothing to undo', () => {
   assert.equal(r.reply.roman, 'Hatane ke liye koi entry nahi.');
 });
 
+test('a second "galat" says the last entry is already gone', () => {
+  const state = freshState();
+  handleUtterance(state, { text: 'Flat 12 aaj do liter' }, ctxAt());
+  assert.equal(handleUtterance(state, { text: 'galat' }, ctxAt()).reply.roman, 'Pichhli entry hata di.');
+  assert.equal(handleUtterance(state, { text: 'galat' }, ctxAt()).reply.roman, 'Aakhri entry hat chuki. Ab sahi entry boliye.');
+});
+
 test('an LLM rewrite is never saved without "Sahi hai?"', () => {
   const state = freshState();
   const r = handleUtterance(state, { text: 'Flat 12 aaj do liter', via: 'llm' }, ctxAt());

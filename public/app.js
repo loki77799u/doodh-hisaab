@@ -29,8 +29,8 @@ const CHIPS = [
 
 const BANNERS = {
   insecure: { level: 'bad', deva: 'माइक सिर्फ़ सुरक्षित (HTTPS) लिंक पर चलता है।', hi: 'Mic sirf localhost ya HTTPS par chalta hai.', en: 'The mic only works on a secure page. Open http://localhost:3000 (not 0.0.0.0 or an IP address), or an HTTPS link. The text box and chips still work.' },
-  denied: { level: 'bad', deva: 'माइक की इजाज़त बंद है। ब्राउज़र में माइक चालू कीजिए।', hi: 'Mic ki permission band hai.', en: 'Microphone permission is blocked. Click the lock icon in the address bar → Microphone → Allow, then reload. You can type below meanwhile.' },
-  noMic: { level: 'bad', deva: 'कोई माइक नहीं मिला।', hi: 'Koi mic nahi mila.', en: 'No microphone found. Check your mic or earphones, then try again.' },
+  denied: { level: 'bad', deva: 'माइक बंद है। ऊपर पते के बाईं ओर वाले निशान पर दबाइए, माइक चालू कीजिए, फिर पेज दोबारा खोलिए।', hi: 'Mic ki permission band hai.', en: 'Microphone permission is blocked. Click the icon left of the address (a lock or sliders) → Microphone → Allow, then reload. You can type below meanwhile.' },
+  noMic: { level: 'bad', deva: 'कोई माइक नहीं मिला। ईयरफ़ोन निकालकर या लगाकर फिर दबाइए।', hi: 'Koi mic nahi mila.', en: 'No microphone found. Check your mic or earphones, then try again.' },
   noAudio: { level: 'warn', deva: 'आवाज़ नहीं आई। माइक पास रखकर फिर बोलिए।', hi: 'Awaaz nahi aayi.', en: 'No sound was heard. Is the right mic selected? Plugging in earphones can switch the mic.' },
   noBrowserStt: { level: 'warn', deva: 'इस ब्राउज़र में आवाज़ से लिखना नहीं है। Chrome खोलिए।', hi: 'Is browser mein voice-to-text nahi hai.', en: 'This browser has no built-in speech-to-text. Use Chrome or Edge, or type below.' },
   network: { level: 'warn', deva: 'इंटरनेट नहीं है।', hi: 'Browser speech-to-text ko internet chahiye.', en: "The browser's speech-to-text needs internet. Type below to keep going." },
@@ -122,8 +122,27 @@ function hideBanner(key) {
 
 function pill(id, text, kind) {
   const node = $(id);
+  if (!node) return;
   node.textContent = text;
   node.className = `pill ${kind}`;
+  renderStatusSummary();
+}
+
+/** One closed line above the mic ("Voice ready · Ledger: yours only · details"); the pills open below it. */
+function renderStatusSummary() {
+  const sum = $('statusSummary');
+  if (!sum) return;
+  const kindOf = (id) => ($(id)?.className.match(/\b(ok|warn|bad|off)\b/) ?? [])[1];
+  const mic = kindOf('stMic');
+  const stt = kindOf('stStt');
+  let text = 'Voice ready';
+  let kind = 'ok';
+  if (stt === 'bad') { text = 'Voice not available here, type below'; kind = 'bad'; }
+  else if (mic === 'bad') { text = 'Mic blocked, type below'; kind = 'bad'; }
+  else if (!stt) { text = 'Voice: checking…'; kind = ''; }
+  const ledger = $('stLedger')?.textContent;
+  sum.textContent = `${text}${ledger && !ledger.endsWith('…') ? ` · ${ledger}` : ''} · details`;
+  sum.className = `pill ${kind}`;
 }
 
 function renderStatus() {
@@ -461,6 +480,7 @@ function renderParse(p) {
   $('trace').textContent = '';
   if (!p) {
     dl.append(el('dt', { text: 'answer' }), el('dd', { text: 'Read as an answer to the open question.' }));
+    $('parseBy').textContent = '· an answer';
     return;
   }
   const rows = [
@@ -477,6 +497,7 @@ function renderParse(p) {
   ];
   for (const [k, v] of rows) if (v) dl.append(el('dt', { text: k }), el('dd', { text: String(v) }));
   $('trace').textContent = p.trace?.join('  ') ?? '';
+  $('parseBy').textContent = p.source === 'llm' ? '· AI rewrite, then rules' : '· built-in rules, no AI';
 }
 
 function renderRoute() {
@@ -504,7 +525,7 @@ function renderRoute() {
 }
 
 // ---------- the "To send" list: he sends each family its message himself, one tap each ----------
-const KIND_EN = { change: 'Change', correction: 'Correction', bill: 'Month bill' };
+const KIND_EN = { change: "Today's change", correction: 'Correction', bill: 'Month bill' };
 const KIND_HI = { change: 'बदलाव', correction: 'सुधार', bill: 'महीने का बिल' };
 const timeText = (ms) => new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 
@@ -694,7 +715,17 @@ function wire() {
 
 }
 
+/** The header picture stays hidden until its file loads, so a missing image never leaves a gap. */
+function showHeroWhenLoaded() {
+  const img = document.querySelector('#hero img');
+  if (!img || SIMPLE) return;
+  const show = () => { if (img.naturalWidth) $('hero').hidden = false; };
+  if (img.complete) show();
+  else img.addEventListener('load', show, { once: true });
+}
+
 async function init() {
+  showHeroWhenLoaded();
   renderChips();
   wire();
   try {
@@ -789,6 +820,7 @@ function homeRow(r = {}) {
 
 async function openHomesForm() {
   const r = await api('/api/homes');
+  app.homesOpened = r.rows;
   $('homeRows').replaceChildren(...r.rows.map(homeRow));
   $('homesError').hidden = true;
   $('homesForm').hidden = false;
@@ -807,6 +839,10 @@ async function saveHomes(e) {
     return { place: v('place'), name: v('name'), usual: v('usual') === '' ? 1 : Number(v('usual')), unit: v('unit'), price: v('price') === '' ? 60 : Number(v('price')), whatsapp: v('whatsapp') };
   });
   for (const row of $('homeRows').children) row.classList.remove('bad');
+  // Only WhatsApp numbers changed: the server keeps every entry. Anything else starts a fresh ledger, so ask.
+  const shape = (list) => JSON.stringify((list ?? []).map((x) => [String(x.place ?? '').trim(), String(x.name ?? '').trim(), Number(x.usual), x.unit, Number(x.price)]));
+  if (shape(rows) !== shape(app.homesOpened)
+    && !window.confirm("Saving these homes starts a fresh ledger. The sample month and today's entries will be cleared. Save anyway?")) return;
   const r = await api('/api/homes', { homes: rows }, { allowError: true });
   if (r.status !== 200) {
     $('homesError').textContent = r.message ?? 'Could not save the homes.';
@@ -818,7 +854,8 @@ async function saveHomes(e) {
   }
   applyState(r.state);
   closeHomesForm();
-  showReply({ roman: 'Ghar save ho gaye.', deva: 'घर सेव हो गए।' }, `Saved ${r.state.homes.length} homes. The milkman can now say their numbers or names.`);
+  if (r.kept) showReply({ roman: 'Number save ho gaye.', deva: 'नंबर सेव हो गए।' }, 'Saved the WhatsApp numbers. Every entry is kept.');
+  else showReply({ roman: 'Ghar save ho gaye.', deva: 'घर सेव हो गए।' }, `Saved ${r.state.homes.length} homes. The milkman can now say their numbers or names.`);
 }
 
 async function backToDemoHomes() {
@@ -850,23 +887,13 @@ async function keepScreenOn() {
 // ---------- onboarding tour for judges (skippable, shown once, reopened from the header) ----------
 const TOUR = [
   { title: 'Welcome to Doodh Hisaab',
-    text: 'A doorstep milkman keeps his whole customer ledger by voice. A change said at the door is saved and read back in his ear. At home he checks the day\'s messages and sends each family theirs on WhatsApp with one tap. This one-minute tour shows what is on this screen. Skip it any time.' },
-  { sel: '#status', title: "What's running",
-    text: "These show the voice services. With no API keys, the browser's own speech-to-text and the built-in parser run the whole flow; keys only add Sarvam and OpenAI. \"Ledger: yours only\" means your test entries are private to you." },
+    text: "A doorstep milkman keeps his customer ledger by voice. He says a change at the door, and it's saved and read back in his ear. At home he checks the day's messages and sends each family theirs on WhatsApp. 4 short steps. Skip any time." },
   { sel: '.talk-card', title: 'Speak',
-    text: 'Tap the big button, say a change in Hindi or Hinglish, and tap again (or hold it while you speak). Try "Flat 12, aaj do liter". It reads back what it saved; say "galat" to undo.' },
+    text: 'Tap the big button, say a change, tap again. Hindi, Hinglish or simple English all work, like "Flat 12, aaj do liter" or "Flat 12 two liters today". It reads back what it saved, always in Hinglish. Say "galat" to undo. Open "How it read your sentence" to see why.' },
   { sel: '#chips', card: true, title: 'No mic? Tap these',
-    text: 'Each chip sends a real sentence through the same path as the mic, including the hard ones: two Gupta families, "kal" (yesterday or tomorrow?), Devanagari, and a noisy "12 or 21".' },
-  { sel: '#parseCard', title: 'What the parser understood',
-    text: 'Open this to see how a sentence was read: home, amount, dates, and why it asked a question. Rules do this with no AI, so the same words always give the same result. With a key, an AI fallback only rewrites sentences the rules can\'t read, and always asks "Sahi hai?" first.' },
-  { sel: '#route', card: true, title: "Today's route",
-    text: "Every home with today's and tomorrow's quantity. An entry changes it at once; \"band\" means no milk that day." },
+    text: 'Each line goes through the same path as the mic. Try the hard ones too: two Gupta families, "kal" (yesterday or tomorrow?), and a noisy "12 or 21". It asks instead of guessing.' },
   { sel: '#toSend', card: true, title: 'To send on WhatsApp',
-    text: 'Nothing reaches a family by itself. Each home that changed gets one short message here. Speech-to-text can mishear, so when he gets home he reads them, fixes anything wrong by voice ("galat", or the corrected entry), then taps "Send on WhatsApp": WhatsApp opens with the text filled in. No Business API and no per-message cost. "Mark not sent" undoes a slip.' },
-  { sel: '#bill', card: true, title: 'Month bill',
-    text: 'A day-by-day bill for each home. Say "Mahine ka bill banao", then "haan": one bill per home goes on the "To send" list, and he sends each with one tap.' },
-  { sel: '#reset', title: 'Start fresh any time',
-    text: "Reset demo clears your test entries. The date is fixed at 28 Nov 2026 so the sample month is the same for everyone. \"Open the milkman's simple view\" at the bottom shows the Hindi screen he uses: the button, and \"संदेश भेजें\" for the messages to send." },
+    text: 'Nothing reaches a family by itself. Each home that changed gets one short message here. At home he reads them, fixes anything misheard, then taps "Send on WhatsApp", and WhatsApp opens with the text filled in. "Open the milkman\'s simple view" at the bottom shows his Hindi screen.' },
 ];
 
 function tourSeen() {

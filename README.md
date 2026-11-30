@@ -2,7 +2,9 @@
 
 **A milk ledger the doodhwala runs by voice.** Every morning a doorstep milkman (doodhwala) hears small changes at the door: "aaj do liter", "kal se teen din band", "aadha liter extra". His hands hold the can and the measure, so the change waits in his head until month end, and the bill comes out wrong.
 
-With Doodh Hisaab he presses one button and says the change in Hindi or Hinglish. The app:
+**Try it now, no install:** https://doodh-hisaab.onrender.com. Press the button and speak Hindi, Hinglish or simple English, or tap a test line.
+
+With Doodh Hisaab he presses one button and says the change in Hindi, Hinglish or simple English. The app:
 - saves it to the right home and date
 - reads it back in his ear in 8 words or fewer ("Flat 12, aaj do liter. Likh liya.")
 - asks when it isn't sure ("Kaunse Gupta ji: B-wing ya 7 number?", "Aane wala kal ya beeta hua kal?")
@@ -101,7 +103,7 @@ npm test
 ```
 
 132 tests cover:
-- 58 phrases (Roman, Devanagari, English) with the expected parse and spoken reply, including regressions from review #1
+- 75 phrases (Roman, Devanagari, English) with the expected parse and spoken reply, including regressions from review #1
 - 18 multi-step dialogs
 - the To send list: one message per home, corrections after a sent entry, bills, Mark not sent, and Indian number checks
 - bill totals, and the ≤ 8-word read-back rule

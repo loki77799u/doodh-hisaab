@@ -151,6 +151,26 @@ test('a home with a WhatsApp number gets a direct link; numbers are stored as 91
   await post('/api/homes', { homes: null });
 });
 
+test('adding only a WhatsApp number to a demo home keeps the month and every entry', async () => {
+  await post('/api/homes', { homes: null });
+  let r = await post('/api/utterance', { text: 'Flat 12 aaj do liter', source: 'chip' });
+  const before = r.body.state;
+  const homes = await (await fetch(`${base}/api/homes`)).json();
+  homes.rows[0].whatsapp = '98765 43210';
+  r = await post('/api/homes', { homes: homes.rows });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.kept, true);
+  assert.equal(r.body.state.billTotal, before.billTotal);
+  assert.equal(r.body.state.toSend.length, before.toSend.length);
+  assert.ok(r.body.state.toSend[0].link.startsWith('https://wa.me/919876543210?text='));
+
+  homes.rows[0].name = 'Sharma ji / शर्मा';
+  homes.rows[0].usual = 2;
+  r = await post('/api/homes', { homes: homes.rows });
+  assert.equal(r.body.kept, false, 'any other change starts a fresh ledger');
+  await post('/api/homes', { homes: null });
+});
+
 test('unknown API routes are JSON 404s', async () => {
   const res = await fetch(`${base}/api/nope`);
   assert.equal(res.status, 404);

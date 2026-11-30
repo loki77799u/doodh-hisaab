@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="Doodh Hisaab: a voice-first milk ledger for doorstep milkmen. Speak a change at the door; it is saved and read back. At home he checks the day's messages and sends each family theirs on WhatsApp with one tap.">
+  <meta name="description" content="Doodh Hisaab: a voice notebook for India's doorstep milkmen (doodhwalas). Press the big round button and say a change in Hindi, Hinglish or simple English, like &quot;Flat 12, aaj do liter&quot;. It saves it and reads it back.">
   <meta name="color-scheme" content="light dark">
   <title>Doodh Hisaab</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f766e'/%3E%3Cpath d='M24 14h16v6l4 8v20a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4V28l4-8z' fill='%23fff'/%3E%3C/svg%3E">
@@ -11,30 +11,44 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand">
-      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14"/><path d="M24 14h16v6l4 8v20a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4V28l4-8z"/></svg>
-      <div>
-        <h1 data-hi="दूध हिसाब">Doodh Hisaab</h1>
-        <p class="tagline">Voice milk ledger for doodhwalas. Speak a change at the door; it is saved and read back. At home he checks the day's messages, then sends each family theirs on WhatsApp with one tap.</p>
+    <!-- Shown only once the image file exists (app.js reveals it on load). Phone strip under 768 px, wide picture above. -->
+    <picture class="hero" id="hero" hidden>
+      <source media="(min-width: 768px)" srcset="img/hero-wide.webp" width="1280" height="720">
+      <img src="img/hero-mobile.webp" width="1200" height="300" alt="A milkman speaks a change at the door, and in the evening sends each family their message from his phone.">
+    </picture>
+    <div class="top-main">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14"/><path d="M24 14h16v6l4 8v20a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4V28l4-8z"/></svg>
+        <div>
+          <h1 data-hi="दूध हिसाब">Doodh Hisaab</h1>
+          <div class="tagline">
+            <p class="tagline-lead">A voice notebook for India's doorstep milkmen (doodhwalas).</p>
+            <p>Press the big round button, or type below. Say a change in Hindi, Hinglish or simple English, like "Flat 12, aaj do liter". It saves it and reads it back.</p>
+            <p class="tagline-hi" lang="hi-Latn">Button dabaiye aur boliye: "Sharma ji ko aaj do liter". Likh lega aur sunayega.</p>
+          </div>
+        </div>
       </div>
-    </div>
-    <div class="demo-date">
-      <label for="demoDate">Demo date</label>
-      <input type="date" id="demoDate">
-      <button type="button" class="link" id="realDate" title="Use today's date in India (IST)">Use today</button>
-      <button type="button" id="reset" class="reset" title="Clear every test entry and start again from the demo data">Reset demo</button>
-      <button type="button" id="tourBtn" class="link">How it works (tour)</button>
+      <div class="demo-date">
+        <label for="demoDate">Demo date</label>
+        <input type="date" id="demoDate">
+        <button type="button" class="link" id="realDate" title="Use today's date in India (IST)">Use today</button>
+        <button type="button" id="reset" class="reset" title="Clear every test entry and start again from the demo data">Reset demo</button>
+        <button type="button" id="tourBtn" class="link">How it works (tour)</button>
+      </div>
     </div>
   </header>
 
-  <ul class="status" id="status" aria-label="Voice services">
-    <li class="pill" id="stMic">Mic: checking…</li>
-    <li class="pill" id="stStt">Speech-to-text: checking…</li>
-    <li class="pill" id="stSarvam">Sarvam: …</li>
-    <li class="pill" id="stOpenai">OpenAI: …</li>
-    <li class="pill" id="stLlm">AI fallback: …</li>
-    <li class="pill" id="stLedger">Ledger: …</li>
-  </ul>
+  <details class="status-box" id="statusBox">
+    <summary class="pill" id="statusSummary">Voice: checking…</summary>
+    <ul class="status" id="status" aria-label="Voice services">
+      <li class="pill" id="stMic">Mic: checking…</li>
+      <li class="pill" id="stStt">Speech-to-text: checking…</li>
+      <li class="pill" id="stSarvam">Sarvam: …</li>
+      <li class="pill" id="stOpenai">OpenAI: …</li>
+      <li class="pill" id="stLlm">AI fallback: …</li>
+      <li class="pill" id="stLedger">Ledger: …</li>
+    </ul>
+  </details>
 
   <div id="banners" class="banners" aria-live="assertive"></div>
 
@@ -44,9 +58,9 @@
         <button type="button" id="ptt" class="ptt" aria-describedby="pttHint">
           <span class="ring" id="ring" aria-hidden="true"></span>
           <svg class="mic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3" fill="none" stroke-width="2" stroke-linecap="round"/></svg>
-          <span class="ptt-label" id="pttLabel">Tap or hold to speak</span>
+          <span class="ptt-label" id="pttLabel">बोलिए · Speak</span>
         </button>
-        <p class="hint" id="pttHint" data-hi="एक बार दबाइए, बोलिए, फिर दबाइए। या दबाए रखकर बोलिए।">Tap to start and tap again to stop, or hold the button (or <kbd>Space</kbd>) while you speak. Hindi or Hinglish, up to 8 seconds.</p>
+        <p class="hint" id="pttHint" data-hi="एक बार दबाइए, बोलिए, फिर दबाइए। या दबाए रखकर बोलिए।">Tap once, speak, tap again. Or hold it (or the <kbd>Space</kbd> bar) while you speak. Hindi, Hinglish or simple English, up to 8 seconds.</p>
 
         <div class="heard">
           <span class="muted" data-hi="सुना">Heard</span>
@@ -76,16 +90,16 @@
         </form>
       </div>
 
+      <details class="card parse" id="parseCard">
+        <summary>How it read your sentence <span class="muted small" id="parseBy"></span></summary>
+        <dl id="parseView" class="kv"></dl>
+        <p class="trace" id="trace"></p>
+      </details>
+
       <div class="card">
         <h2>Try these <span class="muted small">(same path as the mic)</span></h2>
         <div class="chips" id="chips"></div>
       </div>
-
-      <details class="card parse" id="parseCard">
-        <summary>What the parser understood</summary>
-        <dl id="parseView" class="kv"></dl>
-        <p class="trace" id="trace"></p>
-      </details>
     </section>
 
     <!-- The milkman's Hindi list of messages to send, opened from "संदेश भेजें" in his simple view. -->
@@ -119,7 +133,7 @@
             <button type="button" id="cancelHomes" class="link">Cancel</button>
             <button type="button" id="demoHomes" class="link">Back to demo homes</button>
           </div>
-          <p class="muted small">Saving starts this ledger fresh with these homes (old entries are cleared). "Reset demo" keeps them.</p>
+          <p class="muted small">Changing only WhatsApp numbers keeps every entry. Any other change starts this ledger fresh and clears old entries. "Reset demo" keeps your homes.</p>
         </form>
       </div>
 

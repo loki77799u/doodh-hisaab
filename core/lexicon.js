@@ -88,10 +88,10 @@ add('UNDO', ['galat', 'galt', 'ghalat', 'galat hai', 'galat ho gaya', 'undo', 'h
 add('CANCEL', ['cancel', 'cancil', 'kensal', 'कैंसल', 'कैंसिल']);
 add('MORNING', ['kaun band', 'kaun kaun band', 'kon band', 'kon kon band', 'kaun sa ghar band',
   'kaun se ghar band', 'kitne ghar band', 'aaj ki list', 'kitna doodh chahiye', 'kitna doodh',
-  'who is off', 'कौन बंद', 'कौन कौन बंद', 'कौन सा घर बंद', 'कितने घर बंद', 'आज की लिस्ट', 'कितना दूध']);
+  'who is off', 'how much milk', 'how much doodh', 'कौन बंद', 'कौन कौन बंद', 'कौन सा घर बंद', 'कितने घर बंद', 'आज की लिस्ट', 'कितना दूध']);
 // Question words: with a skip word and no home, "aaj kisko kisko doodh nahi dena" asks who is off today.
 add('QWORD', ['kaun', 'kon', 'koun', 'kaunse', 'konse', 'kisko', 'kis', 'kise', 'kiske', 'kiska', 'kiski', 'kinko',
-  'kinke', 'kitne', 'kitna', 'कौन', 'कौनसे', 'किसको', 'किस', 'किसे', 'किसके', 'किनको', 'किनके', 'कितने', 'कितना']);
+  'kinke', 'kitne', 'kitna', 'how much', 'how many', 'कौन', 'कौनसे', 'किसको', 'किस', 'किसे', 'किसके', 'किनको', 'किनके', 'कितने', 'कितना']);
 add('BILL', ['bill', 'bil', 'hisaab', 'hisab', 'हिसाब', 'बिल']);
 
 // ---- Verb markers for the "kal" rule -------------------------------------------------------

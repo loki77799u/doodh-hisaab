@@ -175,6 +175,7 @@ export const FIXED = {
   // The entry had already gone to the family, so a correction is waiting on the "To send" list.
   undoneAfterSend: r('Pichhli entry hata di. Sudhaar bhejiye.', 'पिछली एंट्री हटा दी। सुधार भेजिए।'),
   nothingToUndo: r('Hatane ke liye koi entry nahi.', 'हटाने के लिए कोई एंट्री नहीं।'),
+  alreadyUndone: r('Aakhri entry hat chuki. Ab sahi entry boliye.', 'आख़िरी एंट्री हट चुकी। अब सही एंट्री बोलिए।'),
   notUnderstood: r('Samjha nahi. Aise boliye: Flat 12, aaj do liter.', 'समझा नहीं। ऐसे बोलिए: फ्लैट 12, आज दो लीटर।'),
   empty: r('Awaaz saaf nahi aayi. Mic paas rakhkar phir boliye.', 'आवाज़ साफ़ नहीं आई। माइक पास रखकर फिर बोलिए।'),
   // A question about a home that matched two homes: no question is opened, he asks again.

@@ -85,7 +85,9 @@ function park(state, pending, ctx) {
 
 function undo(state, ctx) {
   const ev = state.events.find((e) => e.id === state.dialog.lastEventId && !e.undoneAt);
-  if (!ev) return { reply: say.FIXED.nothingToUndo };
+  // One step of undo. A second "galat" right after says the last entry is already gone, so it
+  // doesn't sound as if nothing was ever saved.
+  if (!ev) return { reply: state.events.some((e) => e.undoneAt) ? say.FIXED.alreadyUndone : say.FIXED.nothingToUndo };
   ev.undoneAt = ctx.now;
   state.dialog.lastEventId = null;
   // Not sent yet: it simply drops out of that home's message. Already sent: the home's next message

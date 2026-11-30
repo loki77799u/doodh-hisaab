@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildSeed, buildLedger, STATE_VERSION } from '../core/seed.js';
-import { buildHomes } from '../core/homes.js';
+import { buildHomes, homesToRows } from '../core/homes.js';
 import { resolveToday, isISODate } from '../core/dates.js';
 
 export function createStore(config, { persist = true } = {}) {
@@ -52,6 +52,14 @@ export function createStore(config, { persist = true } = {}) {
     }
     const built = buildHomes(rows);
     if (built.error) return built;
+    // Only the WhatsApp numbers changed: put them on the same homes and keep every entry and the month.
+    const shape = (homes) => JSON.stringify(homesToRows(homes).map(({ whatsapp, ...rest }) => rest));
+    if (state && shape(state.homes) === shape(built.homes)) {
+      state.homes.forEach((h, i) => { h.whatsapp = built.homes[i].whatsapp; });
+      if (state.customRows) state.customRows = built.rows;
+      save();
+      return { ok: true, kept: true };
+    }
     state = { ...buildLedger(built.homes), customRows: built.rows, demoDate: state.demoDate };
     save();
     return { ok: true };
