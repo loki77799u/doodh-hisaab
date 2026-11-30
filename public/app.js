@@ -410,6 +410,9 @@ function gloss(r) {
   if (/baad mein/.test(r.reply.roman)) return 'No clear answer twice, so it is parked in Pending.';
   if (!p) return '';
   if (p.intent === 'morning_list') return 'Morning check: homes with no milk today, and the total to carry.';
+  if (p.intent === 'home_today' && p.home) return 'One home\'s milk for that day. Read only: nothing saved.';
+  if (p.intent === 'home_bill' && p.home) return 'One home\'s bill so far this month. Read only: nothing goes on the "To send" list.';
+  if ((p.intent === 'home_today' || p.intent === 'home_bill') && !p.problem) return 'That matched more than one home, so it asks you to say the flat number.';
   if (p.intent === 'empty') return 'Nothing was heard, so nothing was saved.';
   if (p.intent === 'unknown') return 'Not a milk entry, so nothing was saved.';
   return {

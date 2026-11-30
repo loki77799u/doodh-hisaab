@@ -91,7 +91,7 @@ add('MORNING', ['kaun band', 'kaun kaun band', 'kon band', 'kon kon band', 'kaun
   'who is off', 'कौन बंद', 'कौन कौन बंद', 'कौन सा घर बंद', 'कितने घर बंद', 'आज की लिस्ट', 'कितना दूध']);
 // Question words: with a skip word and no home, "aaj kisko kisko doodh nahi dena" asks who is off today.
 add('QWORD', ['kaun', 'kon', 'koun', 'kaunse', 'konse', 'kisko', 'kis', 'kise', 'kiske', 'kiska', 'kiski', 'kinko',
-  'kinke', 'kitne', 'कौन', 'कौनसे', 'किसको', 'किस', 'किसे', 'किसके', 'किनको', 'किनके', 'कितने']);
+  'kinke', 'kitne', 'kitna', 'कौन', 'कौनसे', 'किसको', 'किस', 'किसे', 'किसके', 'किनको', 'किनके', 'कितने', 'कितना']);
 add('BILL', ['bill', 'bil', 'hisaab', 'hisab', 'हिसाब', 'बिल']);
 
 // ---- Verb markers for the "kal" rule -------------------------------------------------------

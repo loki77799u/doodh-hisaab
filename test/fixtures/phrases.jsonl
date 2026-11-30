@@ -65,3 +65,11 @@
 {"id":"P64","in":"Flat 12 aaj aadha kilo","expect":{"intent":"entry","mode":"set","home":"flat-12","liters":0.5},"note":"kilo = liter for milk"}
 {"id":"P65","in":"Flat 12 aaj dedh kilo extra","expect":{"intent":"entry","mode":"add","home":"flat-12","liters":1.5}}
 {"id":"P66","in":"फ्लैट 12 आज दो किलो","expect":{"intent":"entry","mode":"set","home":"flat-12","liters":2}}
+{"id":"P67","in":"Sharma ji ko kitna doodh dena hai aaj","expect":{"intent":"home_today","home":"flat-12","from":"2026-11-28"},"reply":"Flat 12: aaj ek liter.","note":"one home's question gets that home's answer, not the morning list"}
+{"id":"P68","in":"Sharma ji ka bill kitna bana","expect":{"intent":"home_bill","home":"flat-12"},"note":"one home's bill, not all ten"}
+{"id":"P69","in":"Flat 12 ka hisaab","expect":{"intent":"home_bill","home":"flat-12"}}
+{"id":"P70","in":"Sharma ji ko kal kitna doodh dena hai","expect":{"intent":"home_today","home":"flat-12","from":"2026-11-29"},"reply":"Flat 12: kal ek liter."}
+{"id":"P71","in":"Flat 9 ko kitna doodh aaj","expect":{"intent":"home_today","home":"flat-9"},"reply":"Flat 9: aaj band."}
+{"id":"P72","in":"Gupta ji ka bill","expect":{"intent":"home_bill","home":null},"reply":"Kaunsa ghar? Flat number ke saath phir puchhiye.","note":"two Guptas: no question opened, nothing queued"}
+{"id":"P73","in":"Sharma ji kitna doodh 2 liter","expect":{"intent":"entry","mode":"set","home":"flat-12","liters":2},"note":"an amount makes it an entry"}
+{"id":"P74","in":"Mahine ka bill banao","expect":{"intent":"month_bill"}}

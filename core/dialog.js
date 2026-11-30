@@ -2,7 +2,8 @@
 // Pure state changes on a plain object, so every step can be tested without a server or a mic.
 import { parseUtterance, parseAnswer, completeDraft, nextNeed } from './parser.js';
 import { quantityFor, morningList } from './ledger.js';
-import { monthBills } from './bill.js';
+import { monthBills, homeBill } from './bill.js';
+import { monthStart } from './dates.js';
 import { prepareBills } from './whatsapp.js';
 import * as say from './replies.js';
 
@@ -104,6 +105,16 @@ function handleParse(state, parse, input, ctx) {
       return undo(state, ctx);
     case 'morning_list':
       return { reply: say.morningReply(morningList(state, ctx.today)) };
+    case 'home_today':
+    case 'home_bill': {
+      if (parse.problem) return { reply: problemReply(state, parse) };
+      const home = homeById(state, parse.home);
+      if (!home) return { reply: say.FIXED.whichHomeForQuery };
+      if (parse.intent === 'home_today') {
+        return { reply: say.homeTodayReply(home, quantityFor(state, home.id, parse.from), parse.from, ctx.today) };
+      }
+      return { reply: say.homeBillReply(home, homeBill(state, home, monthStart(ctx.today), ctx.today)) };
+    }
     case 'month_bill': {
       const { bills, total } = monthBills(state, ctx.today);
       const question = say.billQuestion(bills.length, total);

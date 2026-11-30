@@ -119,6 +119,24 @@ export function morningReply(list) {
   );
 }
 
+/** "Sharma ji ko kitna doodh dena hai aaj?" → "Flat 12: aaj do liter." (read-only) */
+export function homeTodayReply(home, liters, date, today) {
+  const when = spokenDate(date, today);
+  if (liters === 0) return join(label(home, ':'), when, r('band.', 'बंद।'));
+  const packet = home.unit === 'packet';
+  const value = packet ? liters / (home.packetLiters ?? 0.5) : liters;
+  return join(label(home, ':'), when, dot(amount(value, packet ? 'packet' : 'liter')));
+}
+
+/** "Sharma ji ka bill kitna bana?" → that home's month so far. Nothing goes on the To send list. */
+export function homeBillReply(home, bill) {
+  const liters = quantityWords(bill.totalLiters);
+  return join(label(home, ':'), r(
+    `is mahine ab tak ${liters.roman} liter, ${rupees(bill.amount)} rupaye.`,
+    `इस महीने अब तक ${liters.deva} लीटर, ${rupees(bill.amount)} रुपये।`,
+  ));
+}
+
 /** The bills are only prepared: he sends each one himself from the "To send" list. */
 export function billQuestion(count, total) {
   const n = countWords(count);
@@ -154,6 +172,8 @@ export const FIXED = {
   nothingToUndo: r('Hatane ke liye koi entry nahi.', 'हटाने के लिए कोई एंट्री नहीं।'),
   notUnderstood: r('Samjha nahi. Aise boliye: Flat 12, aaj do liter.', 'समझा नहीं। ऐसे बोलिए: फ्लैट 12, आज दो लीटर।'),
   empty: r('Awaaz saaf nahi aayi. Mic paas rakhkar phir boliye.', 'आवाज़ साफ़ नहीं आई। माइक पास रखकर फिर बोलिए।'),
+  // A question about a home that matched two homes: no question is opened, he asks again.
+  whichHomeForQuery: r('Kaunsa ghar? Flat number ke saath phir puchhiye.', 'कौन सा घर? फ्लैट नंबर के साथ फिर पूछिए।'),
   noHome: r('Kaunsa ghar? Aise boliye: Flat 12, aaj do liter.', 'कौन सा घर? ऐसे बोलिए: फ्लैट 12, आज दो लीटर।'),
   badQuantity: r('Itna nahi likh sakta. Jaise boliye: dedh liter.', 'इतना नहीं लिख सकता। जैसे बोलिए: डेढ़ लीटर।'),
   dateOutOfRange: r('Yeh tareekh bahut door hai.', 'यह तारीख बहुत दूर है।'),

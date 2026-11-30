@@ -168,11 +168,17 @@ export function extract(text, homes, { answer = false } = {}) {
   // 8. Intent.
   let intent;
   if (!tokens.length) intent = 'empty';
-  else if (has('MORNING')) intent = 'morning_list';
+  // A question about one home gets that home's answer, never the list or the bills of every home:
+  // "Sharma ji ko kitna doodh dena hai aaj" → home_today, "Sharma ji ka bill kitna bana" → home_bill.
+  else if (has('MORNING') && !homeMentioned) intent = 'morning_list';
+  else if (has('MORNING') && !qty) intent = 'home_today';
   // "Aaj kisko kisko doodh nahi dena?", "kitne ghar chhutti pe hain?": a question word, a skip word
   // (or "dena") and no home or quantity is the morning question, not a skip for a missing home.
   else if (has('QWORD') && !homeMentioned && !qty && (mode === 'skip' || markers.fut)) intent = 'morning_list';
-  else if (has('BILL')) intent = 'month_bill';
+  else if (has('BILL') && !homeMentioned) intent = 'month_bill';
+  else if (has('BILL') && !qty) intent = 'home_bill';
+  // "Sharma ji ko kitne liter dena hai": a question word, a home, no amount and no change.
+  else if (has('QWORD') && homeMentioned && !qty && !mode) intent = 'home_today';
   else if (has('UNDO') || (has('CANCEL') && !homeMentioned)) intent = 'undo';
   else if (homeMentioned || mode || qty) intent = 'entry';
   else intent = 'unknown';
@@ -288,7 +294,8 @@ export function parseUtterance(input, { homes, today }) {
   };
   if (main.intent === 'unknown') result.problem = 'not_understood';
   if (main.intent === 'month_bill') result.needs = 'confirm_bill';
-  if (main.intent !== 'entry') return result;
+  const isQuery = main.intent === 'home_today' || main.intent === 'home_bill';
+  if (main.intent !== 'entry' && !isQuery) return result;
 
   result.mode = main.mode;
   result.sign = main.sign;
@@ -306,6 +313,12 @@ export function parseUtterance(input, { homes, today }) {
   result.options = decision.options;
   if (decision.problem) {
     result.problem = decision.problem;
+    return result;
+  }
+  // A question only reads the ledger: no twin rule, no draft. A bare "kal" in a question means tomorrow.
+  if (isQuery) {
+    const off = resolveOffset(main);
+    result.from = addDays(today, off.offset ?? off.magnitude);
     return result;
   }
   // Twin rule: a low-confidence "Flat 12" might be "Flat 21". Only for spoken numbers.

@@ -81,3 +81,12 @@ test('nothing is sent by itself: a change waits on the To send list, however lon
   assert.equal(handleUtterance(state, { text: 'galat' }, ctxAt(NOW + 3600 * 1000)).reply.roman, 'Pichhli entry hata di.');
   assert.equal(toSendRows(state).length, 0);
 });
+
+test('a one-home bill question shows that bill and changes nothing', () => {
+  const state = freshState();
+  const before = JSON.stringify({ events: state.events, pending: state.dialog.pending, toSend: state.toSend });
+  const r = handleUtterance(state, { text: 'Sharma ji ka bill kitna bana' }, ctxAt());
+  assert.match(r.reply.roman, /^Flat 12: is mahine ab tak .+ liter, [\d,]+ rupaye\.$/);
+  assert.equal(state.dialog.pending, null);
+  assert.equal(JSON.stringify({ events: state.events, pending: state.dialog.pending, toSend: state.toSend }), before);
+});
