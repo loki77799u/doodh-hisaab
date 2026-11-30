@@ -156,6 +156,11 @@ export function alreadyRunning(home) {
   return r(`${home.spoken.roman} pehle se chalu hai.`, `${home.spoken.deva} पहले से चालू है।`);
 }
 
+/** "Kam kar do" for a home that is off that day: nothing to take away, so nothing is saved or sent. */
+export function alreadyOff(home) {
+  return r(`${home.spoken.roman} pehle se band hai.`, `${home.spoken.deva} पहले से बंद है।`);
+}
+
 export function unknownHome(mention) {
   const m = mention?.roman ?? 'Yeh ghar';
   return r(`${m} list mein nahi hai.`, `${m} लिस्ट में नहीं है।`);

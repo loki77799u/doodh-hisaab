@@ -23,6 +23,11 @@ function save(state, draft, ctx) {
       && !mine.some((r) => r.mode === 'resume' && r.seq > e.seq && r.from <= (e.from > draft.from ? e.from : draft.from)));
     if (!skipAhead) return { reply: say.alreadyRunning(home), saved: null };
   }
+  // "Paav bhar kam" for a home that is already off that day: there is nothing to take away. Saying so is
+  // honest; saving it would put a pointless "doodh band" message on his WhatsApp list.
+  if (draft.mode === 'add' && draft.liters < 0 && quantityFor(state, home.id, draft.from) <= 0) {
+    return { reply: say.alreadyOff(home), saved: null };
+  }
   const { id, seq } = nextId(state, 'e');
   const event = {
     id, seq, homeId: home.id, mode: draft.mode,
