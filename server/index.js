@@ -5,8 +5,9 @@ import { loadConfig, publicStatus } from './config.js';
 import { createStore } from './store.js';
 import { createSessions, roomName } from './sessions.js';
 import { transcribe } from './stt/index.js';
-import { rewriteWithLlm } from './llm-fallback.js';
+import { rewriteWithLlm, LLM_RETRY_PROBLEMS } from './llm-fallback.js';
 import { handleUtterance } from '../core/dialog.js';
+import { parseUtterance } from '../core/parser.js';
 import { toSendRows, markSent, markNotSent, formatIndianMobile } from '../core/whatsapp.js';
 import { daySheet, morningList } from '../core/ledger.js';
 import { monthBills } from '../core/bill.js';
@@ -162,19 +163,23 @@ export function createApp(config = loadConfig(), { persist = true } = {}) {
     const hadQuestion = !!state.dialog.pending;
     let result = handleUtterance(state, input, ctx(req.store));
     let note = null;
-    // The AI fallback runs only when the parser gave up, no question was open, and a key is set.
-    if (!hadQuestion && result.parse?.intent === 'unknown') {
+    // The AI fallback runs only when no question was open, a key is set, and the parser gave up or read
+    // the sentence without a home or a change ("Verma ji gaav gaye hain 3 din"). Parsed commands never wait for it.
+    const missed = result.parse?.intent === 'unknown' || LLM_RETRY_PROBLEMS.has(result.parse?.problem);
+    if (!hadQuestion && missed) {
       if (!config.openaiKey) note = 'AI fallback: key not set';
       else if (!allowSpend(req.ip)) note = 'AI fallback: rate limit reached';
       else if (!allowDaily()) note = 'AI fallback: daily limit reached';
       else {
         const rewrite = await rewriteWithLlm(input.text, { config, homes: state.homes });
-        if (rewrite) {
-          const retry = handleUtterance(state, { text: rewrite, source, via: 'llm' }, ctx(req.store));
-          if (retry.parse?.intent === 'entry' && !retry.parse.problem) {
-            result = retry;
-            note = `AI fallback read it as: "${rewrite}"`;
-          }
+        // Check the rewrite with the pure parser first, so a rejected one changes nothing. Undo is never
+        // taken from the model: a misread would delete an entry with no question asked.
+        const check = rewrite && parseUtterance({ text: rewrite, source }, { homes: state.homes, today: req.store.today() });
+        if (!rewrite) note = 'AI fallback could not read it either';
+        else if (check.intent === 'morning_list' || check.intent === 'month_bill'
+          || (check.intent === 'entry' && !check.problem)) {
+          result = handleUtterance(state, { text: rewrite, source, via: 'llm' }, ctx(req.store));
+          note = `AI fallback read it as: "${rewrite}"`;
         } else note = 'AI fallback could not read it either';
       }
     }

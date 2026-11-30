@@ -3,6 +3,8 @@
 // so home matching, dates and guards stay deterministic. The result is always confirmed ("Sahi hai?").
 
 export const LLM_TIMEOUT_MS = 5000;
+/** Parser outcomes that are worth one rewrite: no home found, or a home with no change. */
+export const LLM_RETRY_PROBLEMS = new Set(['no_home', 'no_change']);
 
 function instructions(homes) {
   const list = homes.map((h) => `${h.label} (${h.name})`).join(', ');
@@ -14,10 +16,13 @@ function instructions(homes) {
     '- "<home> aaj <liters> liter extra"   or   "<home> aaj <liters> liter kam"',
     '- "<home> aaj band"   or   "<home> kal se <N> din band"',
     '- "<home> phir se chalu"',
+    '- "aaj kaun band hai"   (he asks which homes are off today / how much milk is needed)',
+    '- "mahine ka bill banao"   (he asks for the month-end bills)',
     `Use exactly one home label from this list: ${list}.`,
     'The sentence comes from speech recognition, so names and numbers may be misspelled or misheard',
     '(e.g. "Shurmaa" = Sharma, "doo litar" = 2 liter, "gutta" = Gupta). Pick the closest home.',
-    'Write liters as digits (e.g. 1.5). Reply NONE only if the sentence is not about milk for a home.',
+    'Write liters as digits (e.g. 1.5); a kilo of milk counts as a liter. A trip or leave for N days is "<home> aaj se <N> din band".',
+    'Reply NONE if the sentence is not about milk, or wants to undo or cancel something.',
     'Reply with the command only.',
   ].join('\n');
 }

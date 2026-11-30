@@ -53,6 +53,8 @@ add('MOD', ['sava', 'sawa', 'swa', 'सवा'], { value: 0.25 });
 add('MOD', ['saadhe', 'sadhe', 'saade', 'sade', 'साढे'], { value: 0.5 });
 
 add('UNIT', ['liter', 'litre', 'liters', 'litres', 'ltr', 'lit', 'l', 'leter', 'लीटर', 'लिटर'], { value: 'liter' });
+// Milkmen often say "aadha kilo" / "dedh kilo" for milk; it means the same as a liter here.
+add('UNIT', ['kilo', 'kilos', 'kg', 'kgs', 'kilogram', 'kilograms', 'किलो', 'केजी'], { value: 'liter' });
 // Milliliters (R-05): "500 ml" is half a liter, not 500 liters.
 add('UNIT', ['ml', 'mili', 'milli', 'millilitre', 'milliliter', 'mililiter', 'mililitre', 'milli liter', 'mili liter',
   'milli litre', 'मिली', 'मिलीलीटर', 'मिलीलिटर', 'मिली लीटर', 'एमएल'], { value: 'ml' });
@@ -87,6 +89,9 @@ add('CANCEL', ['cancel', 'cancil', 'kensal', 'कैंसल', 'कैंसि
 add('MORNING', ['kaun band', 'kaun kaun band', 'kon band', 'kon kon band', 'kaun sa ghar band',
   'kaun se ghar band', 'kitne ghar band', 'aaj ki list', 'kitna doodh chahiye', 'kitna doodh',
   'who is off', 'कौन बंद', 'कौन कौन बंद', 'कौन सा घर बंद', 'कितने घर बंद', 'आज की लिस्ट', 'कितना दूध']);
+// Question words: with a skip word and no home, "aaj kisko kisko doodh nahi dena" asks who is off today.
+add('QWORD', ['kaun', 'kon', 'koun', 'kaunse', 'konse', 'kisko', 'kis', 'kise', 'kiske', 'kiska', 'kiski', 'kinko',
+  'kinke', 'kitne', 'कौन', 'कौनसे', 'किसको', 'किस', 'किसे', 'किसके', 'किनको', 'किनके', 'कितने']);
 add('BILL', ['bill', 'bil', 'hisaab', 'hisab', 'हिसाब', 'बिल']);
 
 // ---- Verb markers for the "kal" rule -------------------------------------------------------

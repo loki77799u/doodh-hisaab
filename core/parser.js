@@ -169,6 +169,9 @@ export function extract(text, homes, { answer = false } = {}) {
   let intent;
   if (!tokens.length) intent = 'empty';
   else if (has('MORNING')) intent = 'morning_list';
+  // "Aaj kisko kisko doodh nahi dena?", "kitne ghar chhutti pe hain?": a question word, a skip word
+  // (or "dena") and no home or quantity is the morning question, not a skip for a missing home.
+  else if (has('QWORD') && !homeMentioned && !qty && (mode === 'skip' || markers.fut)) intent = 'morning_list';
   else if (has('BILL')) intent = 'month_bill';
   else if (has('UNDO') || (has('CANCEL') && !homeMentioned)) intent = 'undo';
   else if (homeMentioned || mode || qty) intent = 'entry';

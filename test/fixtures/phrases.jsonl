@@ -57,3 +57,11 @@
 {"id":"P56","review":"B-102","in":"Gupta ji flat 7 aaj band","expect":{"mode":"skip","home":"flat-7","needs":null}}
 {"id":"P57","review":"B-102","in":"Gupta ji flat 99 aaj band","expect":{"home":null,"needs":"which_home","options":["b-102","flat-7"]},"note":"a number that matches no home doesn't pick a Gupta"}
 {"id":"P58","review":"B-102","in":"Sharma ji flat 21 aaj band","expect":{"home":null,"needs":"which_home","options":["flat-21","flat-12"]},"note":"12 and 21 are related numbers, so a name/number clash still asks"}
+{"id":"P59","in":"Aaj kisko kisko doodh nahee dena","expect":{"intent":"morning_list"},"note":"a question word + skip word + no home is the morning question, not a skip"}
+{"id":"P60","in":"aaj kiske ghar doodh nahi jaana","expect":{"intent":"morning_list"}}
+{"id":"P61","in":"aaj kitne ghar chhutti pe hain","expect":{"intent":"morning_list"}}
+{"id":"P62","in":"आज किसको दूध नहीं देना","expect":{"intent":"morning_list"}}
+{"id":"P63","in":"Sharma ji aaj band","expect":{"intent":"entry","mode":"skip","home":"flat-12"},"note":"a named home is still an entry"}
+{"id":"P64","in":"Flat 12 aaj aadha kilo","expect":{"intent":"entry","mode":"set","home":"flat-12","liters":0.5},"note":"kilo = liter for milk"}
+{"id":"P65","in":"Flat 12 aaj dedh kilo extra","expect":{"intent":"entry","mode":"add","home":"flat-12","liters":1.5}}
+{"id":"P66","in":"फ्लैट 12 आज दो किलो","expect":{"intent":"entry","mode":"set","home":"flat-12","liters":2}}
